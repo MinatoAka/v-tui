@@ -6,6 +6,10 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+- Input cursor is now grapheme-indexed: movement, insertion, and
+  deletion operate on whole clusters (combining sequences, ZWJ
+  chains, flags), and display/viewport logic (including the width
+  used by wrapping) is grapheme-based. ASCII behavior is unchanged.
 - Layout sizing constraints: percent sizes (`width_pct`/`height_pct`
   of the parent's content box), flex `shrink` weights for overflow
   (floored at each child's min size), and `min_width`/`max_width`/

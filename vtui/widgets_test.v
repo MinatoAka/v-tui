@@ -244,6 +244,42 @@ fn test_paint_no_ring_by_default() {
 	assert b.get_cell(0, 0).ch == ' '
 }
 
+fn test_input_backspace_removes_whole_combining_cluster() {
+	mut s := InputState{ text: 'éx', cursor: 2 }
+	assert s.handle_key(.backspace, '')
+	// one backspace removes 'x'? no: cursor 2 is after x cluster;
+	// first delete x, then the whole e+combining cluster.
+	assert s.text == 'é'
+	assert s.handle_key(.backspace, '')
+	assert s.text == ''
+	assert s.cursor == 0
+}
+
+fn test_input_cursor_moves_by_grapheme_not_rune() {
+	mut s := InputState{ text: 'a👨‍👩‍👧b', cursor: 3 }
+	assert s.handle_key(.left, '')
+	assert s.cursor == 2
+	assert s.handle_key(.left, '')
+	assert s.cursor == 1
+	// display puts '_' before the family cluster, never inside it
+	assert input_node(s).text == 'a_👨‍👩‍👧b'
+	assert s.handle_key(.backspace, '')
+	assert s.text == '👨‍👩‍👧b'
+}
+
+fn test_input_insert_combining_mark_merges_visually() {
+	mut s := InputState{ text: 'e', cursor: 1 }
+	assert s.handle_key(.null, '́')
+	assert s.text == 'é'
+	// display clamps cursor to the single recomputed cluster
+	assert input_node(s).text == 'é_'
+}
+
+fn test_input_node_width_wide_graphemes_cursor_visible() {
+	n := input_node_width(InputState{ text: 'あいうえお', cursor: 5 }, 4)
+	assert n.text == 'お_'
+}
+
 fn test_wrapped_text_empty_is_one_line() {
 	n := wrapped_text_node('', 5)
 	assert n.children.len == 1

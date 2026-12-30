@@ -553,7 +553,9 @@ Height <= 0 falls back to list_node.
 ### `pub struct InputState`
 
 InputState is the single-line Input widget's state: text and cursor
-position (rune index, 0..len).
+position as a grapheme-cluster index (0..cluster count), so cursor
+movement and deletion never split a cluster (combining sequences,
+ZWJ emoji, flags stay whole).
 
 ```v
 pub struct InputState {
@@ -565,15 +567,16 @@ cursor int
 
 ### `pub fn (mut s InputState) handle_key(code tui.KeyCode, input string) bool`
 
-handle_key applies one key event: backspace/delete erase,
-left/right/home/end move the cursor, enter is consumed unchanged,
-and text (utf8/ascii from the event) is inserted at the cursor.
-It returns true when the state changed or enter was pressed.
+handle_key applies one key event: backspace/delete erase whole
+grapheme clusters, left/right/home/end move by cluster, enter is
+consumed unchanged, and text (utf8/ascii from the event) is inserted
+at the cursor as whole clusters. It returns true when the state
+changed or enter was pressed.
 
 ### `pub fn input_node(state &InputState) Node`
 
 input_node builds a text Node showing the input contents with the
-cursor '_' inserted at the cursor position.
+cursor '_' inserted at the cursor's grapheme position.
 
 ### `pub fn input_node_width(state &InputState, width int) Node`
 

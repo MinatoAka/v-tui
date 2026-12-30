@@ -164,58 +164,69 @@ pub fn list_node_window(items []string, selected int, width int, height int) Nod
 
 fn str_width(s string) int {
 	mut w := 0
-	for r in s.runes() {
-		w += rune_width(r)
+	for g in split_graphemes(s) {
+		w += grapheme_width(g)
 	}
 	return w
 }
 
+fn join_clusters(clusters []string) string {
+	mut s := ''
+	for c in clusters {
+		s += c
+	}
+	return s
+}
+
 // InputState is the single-line Input widget's state: text and cursor
-// position (rune index, 0..len).
+// position as a grapheme-cluster index (0..cluster count), so cursor
+// movement and deletion never split a cluster (combining sequences,
+// ZWJ emoji, flags stay whole).
 pub struct InputState {
 pub mut:
 	text   string
 	cursor int
 }
 
-// handle_key applies one key event: backspace/delete erase,
-// left/right/home/end move the cursor, enter is consumed unchanged,
-// and text (utf8/ascii from the event) is inserted at the cursor.
-// It returns true when the state changed or enter was pressed.
+// handle_key applies one key event: backspace/delete erase whole
+// grapheme clusters, left/right/home/end move by cluster, enter is
+// consumed unchanged, and text (utf8/ascii from the event) is inserted
+// at the cursor as whole clusters. It returns true when the state
+// changed or enter was pressed.
 pub fn (mut s InputState) handle_key(code tui.KeyCode, input string) bool {
-	runes := s.text.runes()
+	clusters := split_graphemes(s.text)
 	if s.cursor < 0 {
 		s.cursor = 0
 	}
-	if s.cursor > runes.len {
-		s.cursor = runes.len
+	if s.cursor > clusters.len {
+		s.cursor = clusters.len
 	}
 	match code {
 		.backspace {
 			if s.cursor == 0 {
 				return false
 			}
-			mut nr := []rune{}
-			for i, r in runes {
+			mut nc := []string{}
+			for i, c in clusters {
 				if i != s.cursor - 1 {
-					nr << r
+					nc << c
 				}
 			}
-			s.text = nr.string()
+			s.text = join_clusters(nc)
 			s.cursor--
 			return true
 		}
 		.delete {
-			if s.cursor >= runes.len {
+			if s.cursor >= clusters.len {
 				return false
 			}
-			mut nr := []rune{}
-			for i, r in runes {
+			mut nc := []string{}
+			for i, c in clusters {
 				if i != s.cursor {
-					nr << r
+					nc << c
 				}
 			}
-			s.text = nr.string()
+			s.text = join_clusters(nc)
 			return true
 		}
 		.left {
@@ -226,7 +237,7 @@ pub fn (mut s InputState) handle_key(code tui.KeyCode, input string) bool {
 			return true
 		}
 		.right {
-			if s.cursor >= runes.len {
+			if s.cursor >= clusters.len {
 				return false
 			}
 			s.cursor++
@@ -240,64 +251,71 @@ pub fn (mut s InputState) handle_key(code tui.KeyCode, input string) bool {
 			return true
 		}
 		.end {
-			if s.cursor >= runes.len {
+			if s.cursor >= clusters.len {
 				return false
 			}
-			s.cursor = runes.len
+			s.cursor = clusters.len
 			return true
 		}
 		.enter {
 			return true
 		}
 		else {
-			mut ins := []rune{}
+			// Filter control runes, then insert whole clusters.
+			mut filtered := []rune{}
 			for r in input.runes() {
 				if r >= ` ` {
-					ins << r
+					filtered << r
 				}
 			}
-			if ins.len == 0 {
+			if filtered.len == 0 {
 				return false
 			}
-			mut nr := []rune{}
+			ins := split_graphemes(filtered.string())
+			mut nc := []string{}
 			for i in 0 .. s.cursor {
-				nr << runes[i]
+				nc << clusters[i]
 			}
-			for r in ins {
-				nr << r
+			for c in ins {
+				nc << c
 			}
-			for i in s.cursor .. runes.len {
-				nr << runes[i]
+			for i in s.cursor .. clusters.len {
+				nc << clusters[i]
 			}
 			s.cursor += ins.len
-			s.text = nr.string()
+			s.text = join_clusters(nc)
 			return true
 		}
 	}
 }
 
-// input_node builds a text Node showing the input contents with the
-// cursor '_' inserted at the cursor position.
-pub fn input_node(state &InputState) Node {
-	runes := state.text.runes()
+fn display_clusters(state &InputState) ([]string, int) {
+	clusters := split_graphemes(state.text)
 	mut cursor := state.cursor
 	if cursor < 0 {
 		cursor = 0
 	}
-	if cursor > runes.len {
-		cursor = runes.len
+	if cursor > clusters.len {
+		cursor = clusters.len
 	}
-	mut display := []rune{}
-	for i, r in runes {
+	mut display := []string{}
+	for i, c in clusters {
 		if i == cursor {
-			display << `_`
+			display << '_'
 		}
-		display << r
+		display << c
 	}
-	if cursor == runes.len {
-		display << `_`
+	if cursor == clusters.len {
+		display << '_'
 	}
-	return text_node(display.string())
+	return display, cursor
+}
+
+// input_node builds a text Node showing the input contents with the
+// cursor '_' inserted at the cursor's grapheme position.
+pub fn input_node(state &InputState) Node {
+	display, _ := display_clusters(state)
+	return text_node(join_clusters(display))
 }
 
 // input_node_width builds an Input node constrained to a `width`-column
@@ -307,43 +325,30 @@ pub fn input_node_width(state &InputState, width int) Node {
 	if width <= 0 {
 		return input_node(state)
 	}
-	runes := state.text.runes()
-	mut cursor := state.cursor
-	if cursor < 0 {
-		cursor = 0
+	display, cursor := display_clusters(state)
+	mut total_w := 0
+	for g in display {
+		total_w += grapheme_width(g)
 	}
-	if cursor > runes.len {
-		cursor = runes.len
+	if total_w <= width {
+		return text_node(join_clusters(display))
 	}
-	mut display := []rune{}
-	for i, r in runes {
-		if i == cursor {
-			display << `_`
-		}
-		display << r
-	}
-	if cursor == runes.len {
-		display << `_`
-	}
-	if str_width(display.string()) <= width {
-		return text_node(display.string())
-	}
-	// Expand a column window around the cursor (index `cursor` in
-	// display, always the '_' marker): fill left first, then right.
-	// A wide rune that would straddle an edge is excluded whole, so
-	// the cursor is always visible.
+	// Expand a column window around the cursor cluster (index `cursor`
+	// in display, always the '_' marker): fill left first, then right.
+	// A wide grapheme that would straddle an edge is excluded whole,
+	// so the cursor is always visible.
 	mut lo := cursor
 	mut acc := 1
-	for lo > 0 && acc + rune_width(display[lo - 1]) <= width {
+	for lo > 0 && acc + grapheme_width(display[lo - 1]) <= width {
 		lo--
-		acc += rune_width(display[lo])
+		acc += grapheme_width(display[lo])
 	}
 	mut hi := cursor + 1
-	for hi < display.len && acc + rune_width(display[hi]) <= width {
-		acc += rune_width(display[hi])
+	for hi < display.len && acc + grapheme_width(display[hi]) <= width {
+		acc += grapheme_width(display[hi])
 		hi++
 	}
-	return text_node(display[lo..hi].string())
+	return text_node(join_clusters(display[lo..hi]))
 }
 
 // wrapped_text_node builds a column of text lines wrapped to `width`
