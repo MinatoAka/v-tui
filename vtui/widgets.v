@@ -232,3 +232,22 @@ pub fn input_node(state &InputState) Node {
 	}
 	return text_node(display.string())
 }
+
+// paint_node menggambar node dan turunannya ke buffer; bg teks mewarisi
+// bg efektif terdekat di atasnya (dari paint_bg).
+pub fn paint_node(mut b CellBuffer, node &Node, inherited tui.Color) {
+	effective := if node.paint_bg { node.bg } else { inherited }
+	if node.paint_bg {
+		b.fill_rect(node.x, node.y, node.w, node.h, Cell{
+			ch: ` `
+			fg: tui.Color{ r: 255, g: 255, b: 255 }
+			bg: node.bg
+		})
+	}
+	if node.text.len > 0 {
+		b.set_text(node.x, node.y, node.text, node.fg, effective)
+	}
+	for child in node.children {
+		paint_node(mut b, child, effective)
+	}
+}

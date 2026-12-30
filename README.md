@@ -3,8 +3,9 @@
 Framework TUI untuk [V](https://vlang.org) — renderer sel modern
 (layout flexbox-lite + state reaktif ringan) di atas primitif `term.ui`
 stdlib. Beda aliran dari MVU-nya termkit/bobatea komunitas: v-tui
-deklaratif-reaktif. Lisensi MIT. Status: **0.1.0** — renderer, layout,
-widget, dan reaktif minimal sudah jalan; API belum stabil (pre-1.0).
+deklaratif-reaktif. Lisensi MIT. Status: **0.2.0-dev** di `main` (tag
+0.1.0 sudah ter-push, rilisnya masih draft) — renderer, layout, widget,
+reaktif minimal, dan App facade sudah jalan; API belum stabil (pre-1.0).
 
 ## Status milestone
 
@@ -65,6 +66,28 @@ v -o counter examples/counter && ./counter    # Signal + Tracker
 Di mesin proot tambahkan flag `-cc clang -d use_bundled_libgc`
 (lihat bagian Prasyarat). Keluar dengan `q` atau `Esc` tergantung
 contoh.
+
+## App facade
+
+Loop aplikasi (layout → paint → diff → flush, resize = repaint penuh)
+tinggal di library. Sediakan scene builder, lalu opsional hook:
+
+```v
+mut st := &MyState{count: vtui.signal(0), tracker: vtui.new_tracker()}
+mut app := vtui.new_app(fn [st] () vtui.Node { return build_scene(st) })
+app.on_key = fn [mut st] (e &tui.Event) bool {
+	// true = tertangani + minta redraw; false = default App (Esc/q keluar)
+	return my_key_handler(mut st, e)
+}
+app.dirty_check = fn [st] () bool {
+	return vtui.watch(mut st.tracker, 'count', &st.count)
+}
+app.run()!
+```
+
+Catatan V: closure menangkap nilai by-copy — tangkap **pointer** state
+(`&MyState`) di daftar capture (`fn [st]`, `fn [mut st]`) agar mutasi
+terlihat lintas callback. Lihat `examples/counter`.
 
 ## Status kejujuran
 

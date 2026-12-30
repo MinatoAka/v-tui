@@ -4,6 +4,14 @@ Semua perubahan penting v-tui dicatat di sini. Versi mengikuti milestone
 blueprint. Status: proyek muda di atas V pre-1.0 — API belum stabil dan
 bisa berubah antar-versi.
 
+## [Unreleased]
+
+- App facade (`vtui/app.v`): `new_app(scene)`, hook `on_key`/`dirty_check`,
+  `run()` — event loop + layout + paint + diff kini di library; demo root
+  dan `examples/counter` memakainya. `paint_node` naik ke `vtui/widgets.v`.
+- CI: workflow GitHub Actions (build V dari source, test `vtui`, build
+  demo + examples) hijau pada run pertama.
+
 ## [0.1.0] - 2026-12-30
 
 Rilis lokal pertama. Repo belum di-push ke GitHub; tag dan publish
