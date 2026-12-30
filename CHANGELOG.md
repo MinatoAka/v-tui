@@ -6,6 +6,10 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+_(nothing yet)_
+
+## [0.9.0] - 2026-12-30
+
 - Layout absolute positioning: `Layout.absolute` with `offset_x`/
   `offset_y` places a child at the parent's content origin plus the
   offset (explicit or natural size), outside flow — it does not
