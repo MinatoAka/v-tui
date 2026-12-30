@@ -44,6 +44,34 @@ fn test_dispatch_mouse_unhandled_stays_clean() {
 	assert !a.dirty
 }
 
+fn test_dispatch_resized_marks_dirty_and_notifies() {
+	mut seen_v := signal(-1)
+	mut seen := &seen_v
+	mut a := new_app(fn () Node { return text_node('x') })
+	a.dirty = false
+	a.on_resize = fn [seen] (w int, h int) {
+		seen.set(w * 1000 + h)
+	}
+	a.dispatch_event(&tui.Event{
+		typ:    .resized
+		width:  100
+		height: 40
+	})
+	assert seen.get() == 100040
+	assert a.dirty
+}
+
+fn test_dispatch_resized_without_hook_still_dirty() {
+	mut a := new_app(fn () Node { return text_node('x') })
+	a.dirty = false
+	a.dispatch_event(&tui.Event{
+		typ:    .resized
+		width:  80
+		height: 24
+	})
+	assert a.dirty
+}
+
 fn test_new_app_mouse_defaults_off() {
 	a := new_app(fn () Node { return text_node('x') })
 	assert !a.mouse_enabled

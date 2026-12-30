@@ -17,6 +17,12 @@ pub type KeyFn = fn (&tui.Event) bool
 // against `last_root` with hit_test.
 pub type MouseFn = fn (&tui.Event) bool
 
+// ResizeFn is notified with the new terminal size (in cells) when a
+// resize event arrives. App always marks the frame dirty on resize
+// regardless of this hook; it exists for apps that cache size-derived
+// state of their own.
+pub type ResizeFn = fn (int, int)
+
 // DirtyFn checks external conditions (e.g. a Tracker-based Signal) and
 // returns true when the frame needs a redraw. Called once per frame
 // from the frame callback.
@@ -32,6 +38,7 @@ pub mut:
 	scene         SceneFn = unsafe { nil }
 	on_key        ?KeyFn
 	on_mouse      ?MouseFn
+	on_resize     ?ResizeFn
 	dirty_check   ?DirtyFn
 	title         string = 'v-tui'
 	exit_on_q     bool   = true
@@ -75,6 +82,11 @@ fn (a &App) call_on_mouse(e &tui.Event) bool {
 	return cb(e)
 }
 
+fn (a &App) call_on_resize(width int, height int) {
+	cb := a.on_resize or { return }
+	cb(width, height)
+}
+
 // check_dirty returns true when the dirty flag is set or dirty_check
 // reports a change. dirty_check is only called when the flag is clear
 // (short-circuit), so signal versions are never consumed spuriously.
@@ -94,6 +106,11 @@ fn (mut a App) dispatch_event(e &tui.Event) {
 		if e.code == .escape || (a.exit_on_q && e.code == .q) {
 			exit(0)
 		}
+		return
+	}
+	if e.typ == .resized {
+		a.dirty = true
+		a.call_on_resize(e.width, e.height)
 		return
 	}
 	match e.typ {
