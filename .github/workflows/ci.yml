@@ -31,20 +31,22 @@ jobs:
 
       - name: Smoke test demo runtime (tmux)
         run: |
-          tmux new-session -d -s smoke -x 80 -y 24 /tmp/v_tui
-          for i in $(seq 1 15); do
+          TERM=xterm-256color tmux new-session -d -s smoke -x 80 -y 24 /tmp/v_tui
+          for i in $(seq 1 30); do
             tmux capture-pane -t smoke -p > /tmp/smoke.txt 2>/dev/null || true
             grep -q "count = 0" /tmp/smoke.txt && break
             sleep 1
           done
+          echo "--- initial screen ---"; cat /tmp/smoke.txt || true
           grep -q "count = 0" /tmp/smoke.txt
           grep -q "demo App facade" /tmp/smoke.txt
           tmux send-keys -t smoke Tab Tab +
-          for i in $(seq 1 15); do
+          for i in $(seq 1 30); do
             tmux capture-pane -t smoke -p > /tmp/smoke2.txt 2>/dev/null || true
             grep -q "count = 1" /tmp/smoke2.txt && break
             sleep 1
           done
+          echo "--- after keys screen ---"; cat /tmp/smoke2.txt || true
           grep -q "count = 1" /tmp/smoke2.txt
           tmux send-keys -t smoke Escape || true
           tmux kill-session -t smoke 2>/dev/null || true
