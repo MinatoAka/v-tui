@@ -13,7 +13,8 @@ deklaratif-reaktif. Lisensi MIT. Status: **M0 scaffold** (pre-1.0).
   test unit murni di `vtui/cellbuffer_test.v`).
 - [x] **M2 — Layout**: flex-lite row/column/grow/padding/margin/justify/align
   (`vtui/layout.v` + test unit); contoh nested box di `main.v`.
-- [ ] **M3 — Widget dasar**: Box/Text/Input/List/Progress + key handling.
+- [x] **M3 — Widget dasar**: Box/Text(label)/Input/List/Progress + key
+  handling (`vtui/widgets.v` + test); demo interaktif di `main.v`.
 - [ ] **M4 — Reaktif**: `Signal[T]` + render-on-dirty.
 - [ ] **M5 — Pola rilis**: CHANGELOG, `examples/`, tag `v0.1.0`.
 

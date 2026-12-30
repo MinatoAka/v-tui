@@ -132,6 +132,8 @@ pub fn diff_cells(prev &CellBuffer, next &CellBuffer) []Change {
 
 // draw_changes menggambar perubahan ke ctx, mengelompokkan run seb baris
 // yang bersebelahan dan sewarna menjadi satu draw_text.
+// Catatan: term.ui meneruskan koordinat mentah ke CUP (1-based, 0->1),
+// jadi koordinat 0-based buffer harus +1 di sini.
 pub fn draw_changes(mut ctx &tui.Context, changes []Change) {
 	mut i := 0
 	for i < changes.len {
@@ -150,7 +152,7 @@ pub fn draw_changes(mut ctx &tui.Context, changes []Change) {
 		}
 		ctx.set_color(first.cell.fg)
 		ctx.set_bg_color(first.cell.bg)
-		ctx.draw_text(first.x, first.y, runes.string())
+		ctx.draw_text(first.x + 1, first.y + 1, runes.string())
 		i = j
 	}
 }
