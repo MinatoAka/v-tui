@@ -46,7 +46,7 @@ fn build_tree(st &DemoState) vtui.Node {
 			padding:   1
 		}, slate, [
 			vtui.text_node(input_title),
-			vtui.input_node(st.input),
+			vtui.input_node_width(st.input, 24),
 			vtui.text_node('(type text here)'),
 		]),
 		vtui.box(vtui.Layout{
@@ -55,7 +55,7 @@ fn build_tree(st &DemoState) vtui.Node {
 			padding:   1
 		}, slate, [
 			vtui.text_node(list_title),
-			vtui.list_node(st.list.items, st.list.selected, 28),
+			vtui.list_node_window(st.list.items, st.list.selected, 28, 3),
 		]),
 	])
 	percent := int(st.progress * 100 + 0.5)
@@ -81,6 +81,7 @@ fn build_tree(st &DemoState) vtui.Node {
 			vtui.text_node(counter_title),
 			vtui.text_node('count = ${st.count.get()}'),
 			vtui.text_node('(Up/Down or +/-)'),
+			vtui.wrapped_text_node('Long text wraps automatically to the box width, word by word.', 36),
 		]),
 	])
 	body := vtui.container_node(vtui.Layout{
@@ -168,7 +169,18 @@ fn main() {
 		progress: 0.5
 		count:    vtui.signal(0)
 		tracker:  vtui.new_tracker()
-		list:     vtui.new_list_state(['CellBuffer', 'Layout', 'Widget', 'Signal', 'Rilis'])
+		list:     vtui.new_list_state([
+			'CellBuffer',
+			'Layout',
+			'Widget',
+			'Signal',
+			'Mouse',
+			'Wrap',
+			'Scroll',
+			'Bench',
+			'Docs',
+			'Rilis',
+		])
 	}
 	mut app := vtui.new_app(fn [st] () vtui.Node { return build_tree(st) })
 	app.on_key = fn [mut st] (e &tui.Event) bool { return demo_key(mut st, e) }

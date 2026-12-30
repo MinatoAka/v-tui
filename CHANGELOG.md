@@ -6,6 +6,11 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+- Widgets depth: scrolling List window (`list_node_window` +
+  `ListState.visible_range`, selection-centered), Input viewport
+  (`input_node_width`, cursor always visible), and word-wrapping text
+  (`wrapped_text_node`, column-aware with hard breaks). The demo
+  exercises all three.
 - Layout: `gap` between children along the main axis, and per-side
   padding/margin overrides (`padding_top/right/bottom/left`,
   `margin_*`, `-1` = fall back to the uniform value). Helpers

@@ -131,3 +131,85 @@ fn test_input_display_shows_cursor() {
 	assert input_node(InputState{ text: 'ab', cursor: 2 }).text == 'ab_'
 	assert input_node(InputState{}).text == '_'
 }
+
+fn test_list_window_range_centers_selection() {
+	start, end := list_window_range(10, 5, 3)
+	assert start == 4 && end == 7
+	start2, end2 := list_window_range(10, 0, 3)
+	assert start2 == 0 && end2 == 3
+	start3, end3 := list_window_range(10, 9, 3)
+	assert start3 == 7 && end3 == 10
+}
+
+fn test_list_window_range_fits_all_when_short() {
+	start, end := list_window_range(2, 1, 5)
+	assert start == 0 && end == 2
+	start2, end2 := list_window_range(0, 0, 3)
+	assert start2 == 0 && end2 == 0
+}
+
+fn test_list_node_window_shows_slice_with_marker() {
+	items := ['a', 'b', 'c', 'd', 'e']
+	n := list_node_window(items, 3, 12, 3)
+	assert n.children.len == 3
+	assert n.children[0].text == '  c'
+	assert n.children[1].text == '> d'
+	assert n.children[2].text == '  e'
+	assert n.children[1].paint_bg
+}
+
+fn test_input_node_width_keeps_cursor_visible_at_end() {
+	n := input_node_width(InputState{ text: 'abcdefghij', cursor: 10 }, 4)
+	assert n.text == 'hij_'
+}
+
+fn test_input_node_width_cursor_at_start() {
+	n := input_node_width(InputState{ text: 'abcdefghij', cursor: 0 }, 4)
+	assert n.text == '_abc'
+}
+
+fn test_input_node_width_cursor_in_middle() {
+	n := input_node_width(InputState{ text: 'abcdefghij', cursor: 5 }, 4)
+	assert n.text == 'cde_'
+}
+
+fn test_input_node_width_short_text_unchanged() {
+	n := input_node_width(InputState{ text: 'ab', cursor: 1 }, 10)
+	assert n.text == 'a_b'
+}
+
+fn test_wrapped_text_word_wrap() {
+	n := wrapped_text_node('hello world foo', 5)
+	assert n.children.len == 3
+	assert n.children[0].text == 'hello'
+	assert n.children[1].text == 'world'
+	assert n.children[2].text == 'foo'
+}
+
+fn test_wrapped_text_greedy_lines() {
+	n := wrapped_text_node('aa bb cc', 5)
+	assert n.children.len == 2
+	assert n.children[0].text == 'aa bb'
+	assert n.children[1].text == 'cc'
+}
+
+fn test_wrapped_text_hard_breaks_long_word() {
+	n := wrapped_text_node('abcdefgh', 3)
+	assert n.children.len == 3
+	assert n.children[0].text == 'abc'
+	assert n.children[1].text == 'def'
+	assert n.children[2].text == 'gh'
+}
+
+fn test_wrapped_text_wide_runes_by_columns() {
+	n := wrapped_text_node('あいあい', 4)
+	assert n.children.len == 2
+	assert n.children[0].text == 'あい'
+	assert n.children[1].text == 'あい'
+}
+
+fn test_wrapped_text_empty_is_one_line() {
+	n := wrapped_text_node('', 5)
+	assert n.children.len == 1
+	assert n.children[0].text == ''
+}

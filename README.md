@@ -15,7 +15,8 @@ reactivity, and an App facade (`new_app` + hooks + `run()`).
 MIT licensed. **Status: 0.4.0-dev** on `main` (0.3.0 is the latest
 release; blueprint milestones M0–M5 complete). The API is **not
 stable yet** — v-tui sits on pre-1.0 V, and layout is still flex-lite
-(no wrap/absolute positioning). Current focus: Unix/Termux.
+(no absolute positioning; text wrapping is widget-level). Current
+focus: Unix/Termux.
 
 ## Quick start
 
