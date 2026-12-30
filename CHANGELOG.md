@@ -6,6 +6,10 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+_(nothing yet)_
+
+## [0.4.0] - 2026-12-30
+
 - Widgets depth: scrolling List window (`list_node_window` +
   `ListState.visible_range`, selection-centered), Input viewport
   (`input_node_width`, cursor always visible), and word-wrapping text
