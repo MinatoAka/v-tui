@@ -38,6 +38,7 @@ fn build_tree(st &DemoState) vtui.Node {
 		direction: .column
 		width:     34
 		padding:   1
+		gap:       1
 	}, [
 		vtui.box(vtui.Layout{
 			direction: .column
@@ -86,6 +87,7 @@ fn build_tree(st &DemoState) vtui.Node {
 		direction: .row
 		grow:      1
 		padding:   1
+		gap:       1
 	}, [left, right])
 	footer_text := match st.focus {
 		0 { 'Input focused: type text, Tab switches focus' }

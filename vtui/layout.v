@@ -26,16 +26,28 @@ pub enum Align {
 
 // Layout holds one node's layout properties.
 // width/height are explicit when >= 0; -1 means auto (intrinsic size).
+// padding/margin are uniform defaults; the per-side fields override
+// them on their side when >= 0 (-1 means "use the uniform value").
+// gap is the spacing between consecutive children along the main axis.
 pub struct Layout {
 pub mut:
-	direction Direction = .column
-	width     int       = -1
-	height    int       = -1
-	grow      int
-	padding   int
-	margin    int
-	justify   Justify = .start
-	align     Align   = .start
+	direction      Direction = .column
+	width          int       = -1
+	height         int       = -1
+	grow           int
+	gap            int
+	padding        int
+	padding_top    int = -1
+	padding_right  int = -1
+	padding_bottom int = -1
+	padding_left   int = -1
+	margin         int
+	margin_top     int     = -1
+	margin_right   int     = -1
+	margin_bottom  int     = -1
+	margin_left    int     = -1
+	justify        Justify = .start
+	align          Align   = .start
 }
 
 // Node is a layout-tree node: a container (has children) or a leaf
@@ -91,6 +103,46 @@ fn clamp_nonneg(v int) int {
 	return if v < 0 { 0 } else { v }
 }
 
+fn side_or(side int, uniform int) int {
+	if side >= 0 {
+		return side
+	}
+	return clamp_nonneg(uniform)
+}
+
+// pad_top returns the effective top padding (per-side wins over uniform).
+pub fn (l &Layout) pad_top() int {
+	return side_or(l.padding_top, l.padding)
+}
+
+pub fn (l &Layout) pad_right() int {
+	return side_or(l.padding_right, l.padding)
+}
+
+pub fn (l &Layout) pad_bottom() int {
+	return side_or(l.padding_bottom, l.padding)
+}
+
+pub fn (l &Layout) pad_left() int {
+	return side_or(l.padding_left, l.padding)
+}
+
+pub fn (l &Layout) mar_top() int {
+	return side_or(l.margin_top, l.margin)
+}
+
+pub fn (l &Layout) mar_right() int {
+	return side_or(l.margin_right, l.margin)
+}
+
+pub fn (l &Layout) mar_bottom() int {
+	return side_or(l.margin_bottom, l.margin)
+}
+
+pub fn (l &Layout) mar_left() int {
+	return side_or(l.margin_left, l.margin)
+}
+
 // natural_size measures a node's natural size: leaves from their
 // intrinsic size, containers from the sum/max of children (+ padding);
 // explicit sizes override the measured result.
@@ -102,8 +154,8 @@ pub fn natural_size(node &Node) (int, int) {
 		mut cross_max := 0
 		for child in node.children {
 			cw, ch := natural_size(child)
-			ow := cw + 2 * clamp_nonneg(child.layout.margin)
-			oh := ch + 2 * clamp_nonneg(child.layout.margin)
+			ow := cw + child.layout.mar_left() + child.layout.mar_right()
+			oh := ch + child.layout.mar_top() + child.layout.mar_bottom()
 			if node.layout.direction == .row {
 				main_sum += ow
 				if oh > cross_max {
@@ -116,13 +168,15 @@ pub fn natural_size(node &Node) (int, int) {
 				}
 			}
 		}
-		pad := clamp_nonneg(node.layout.padding)
+		if node.children.len > 1 {
+			main_sum += clamp_nonneg(node.layout.gap) * (node.children.len - 1)
+		}
 		if node.layout.direction == .row {
-			w = main_sum + 2 * pad
-			h = cross_max + 2 * pad
+			w = main_sum + node.layout.pad_left() + node.layout.pad_right()
+			h = cross_max + node.layout.pad_top() + node.layout.pad_bottom()
 		} else {
-			w = cross_max + 2 * pad
-			h = main_sum + 2 * pad
+			w = cross_max + node.layout.pad_left() + node.layout.pad_right()
+			h = main_sum + node.layout.pad_top() + node.layout.pad_bottom()
 		}
 	}
 	if node.layout.width >= 0 {
@@ -148,13 +202,14 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 		return
 	}
 	is_row := node.layout.direction == .row
-	pad := clamp_nonneg(node.layout.padding)
-	content_x := x + pad
-	content_y := y + pad
-	content_w := clamp_nonneg(w - 2 * pad)
-	content_h := clamp_nonneg(h - 2 * pad)
+	content_x := x + node.layout.pad_left()
+	content_y := y + node.layout.pad_top()
+	content_w := clamp_nonneg(w - node.layout.pad_left() - node.layout.pad_right())
+	content_h := clamp_nonneg(h - node.layout.pad_top() - node.layout.pad_bottom())
 	content_main := if is_row { content_w } else { content_h }
 	content_cross := if is_row { content_h } else { content_w }
+	gap := clamp_nonneg(node.layout.gap)
+	gap_total := if node.children.len > 1 { gap * (node.children.len - 1) } else { 0 }
 
 	// Natural size of every child.
 	mut naturals_w := []int{}
@@ -173,8 +228,14 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 			total_grow += child.layout.grow
 		}
 		nat_main := if is_row { naturals_w[i] } else { naturals_h[i] }
-		used_main += nat_main + 2 * clamp_nonneg(child.layout.margin)
+		main_margins := if is_row {
+			child.layout.mar_left() + child.layout.mar_right()
+		} else {
+			child.layout.mar_top() + child.layout.mar_bottom()
+		}
+		used_main += nat_main + main_margins
 	}
+	used_main += gap_total
 	leftover := content_main - used_main
 	mut main_sizes := []int{}
 	for i in 0 .. node.children.len {
@@ -212,24 +273,30 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 	mut cursor := justify_offset
 	for i in 0 .. node.children.len {
 		child := node.children[i]
-		margin := clamp_nonneg(child.layout.margin)
+		main_start := if is_row { child.layout.mar_left() } else { child.layout.mar_top() }
+		main_end := if is_row { child.layout.mar_right() } else { child.layout.mar_bottom() }
+		cross_start := if is_row { child.layout.mar_top() } else { child.layout.mar_left() }
+		cross_end := if is_row { child.layout.mar_bottom() } else { child.layout.mar_right() }
 		nat_cross := if is_row { naturals_h[i] } else { naturals_w[i] }
 		mut cross_size := nat_cross
 		explicit_cross := if is_row { child.layout.height } else { child.layout.width }
 		if node.layout.align == .stretch && explicit_cross < 0 {
-			cross_size = clamp_nonneg(content_cross - 2 * margin)
+			cross_size = clamp_nonneg(content_cross - cross_start - cross_end)
 		}
-		mut cross_offset := margin
+		mut cross_offset := cross_start
 		if node.layout.align == .center {
-			cross_offset = margin + clamp_nonneg(content_cross - cross_size - 2 * margin) / 2
+			cross_offset = cross_start + clamp_nonneg(content_cross - cross_size - cross_start - cross_end) / 2
 		} else if node.layout.align == .end {
-			cross_offset = margin + clamp_nonneg(content_cross - cross_size - 2 * margin)
+			cross_offset = cross_start + clamp_nonneg(content_cross - cross_size - cross_start - cross_end)
 		}
-		child_x := if is_row { content_x + cursor + margin } else { content_x + cross_offset }
-		child_y := if is_row { content_y + cross_offset } else { content_y + cursor + margin }
+		child_x := if is_row { content_x + cursor + main_start } else { content_x + cross_offset }
+		child_y := if is_row { content_y + cross_offset } else { content_y + cursor + main_start }
 		child_w := if is_row { main_sizes[i] } else { cross_size }
 		child_h := if is_row { cross_size } else { main_sizes[i] }
-		cursor += (if is_row { child_w } else { child_h }) + 2 * margin
+		cursor += (if is_row { child_w } else { child_h }) + main_start + main_end
+		if i < node.children.len - 1 {
+			cursor += gap
+		}
 
 		mut copy_child := child
 		layout_node(mut copy_child, child_x, child_y, child_w, child_h)

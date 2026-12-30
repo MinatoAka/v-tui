@@ -135,3 +135,102 @@ fn test_text_node_intrinsic_width_counts_runes() {
 	assert n.intrinsic_width == 5
 	assert n.intrinsic_height == 1
 }
+
+fn test_gap_between_column_children() {
+	mut root := container_node(Layout{
+		direction: .column
+		gap:       2
+	}, [leaf_node(5, 1), leaf_node(5, 1), leaf_node(5, 1)])
+	layout_root(mut root, 20, 10)
+	assert root.children[0].y == 0
+	assert root.children[1].y == 3
+	assert root.children[2].y == 6
+}
+
+fn test_gap_counts_against_grow_leftover() {
+	mut a := leaf_node(2, 1)
+	a.layout.grow = 1
+	mut b := leaf_node(2, 1)
+	b.layout.grow = 1
+	mut root := container_node(Layout{
+		direction: .row
+		gap:       2
+	}, [a, b])
+	layout_root(mut root, 10, 4)
+	// used: 2+2+gap2 = 6; leftover 4 split evenly -> w=4 each, b at 4+2=6.
+	assert root.children[0].w == 4
+	assert root.children[1].w == 4
+	assert root.children[1].x == 6
+}
+
+fn test_per_side_padding_offsets_content() {
+	mut root := container_node(Layout{
+		direction:    .column
+		padding_top:  3
+		padding_left: 2
+	}, [leaf_node(3, 1)])
+	layout_root(mut root, 20, 10)
+	assert root.children[0].x == 2 && root.children[0].y == 3
+}
+
+fn test_per_side_padding_overrides_uniform() {
+	mut root := container_node(Layout{
+		direction:    .column
+		padding:      5
+		padding_left: 1
+	}, [leaf_node(3, 1)])
+	layout_root(mut root, 30, 20)
+	// left = 1 (per-side), top = 5 (uniform fallback).
+	assert root.children[0].x == 1 && root.children[0].y == 5
+}
+
+fn test_per_side_margin_offsets_child() {
+	mut child := leaf_node(4, 2)
+	child.layout.margin_left = 4
+	child.layout.margin_top = 1
+	mut root := container_node(Layout{ direction: .column }, [child])
+	layout_root(mut root, 20, 10)
+	assert root.children[0].x == 4 && root.children[0].y == 1
+}
+
+fn test_stretch_respects_per_side_cross_margins() {
+	mut child := leaf_node(2, 1)
+	child.layout.margin_top = 2
+	child.layout.margin_bottom = 3
+	mut root := container_node(Layout{
+		direction: .row
+		align:     .stretch
+	}, [child])
+	layout_root(mut root, 10, 10)
+	assert root.children[0].y == 2
+	assert root.children[0].h == 5
+}
+
+fn test_natural_size_with_gap_and_per_side_padding() {
+	root := container_node(Layout{
+		direction:      .row
+		gap:            2
+		padding_left:   2
+		padding_right:  1
+		padding_bottom: 3
+	}, [leaf_node(3, 2), leaf_node(4, 1)])
+	w, h := natural_size(root)
+	// width: 3+4+gap2 + left2+right1 = 12; height: max(2,1) + bottom3 = 5.
+	assert w == 12
+	assert h == 5
+}
+
+fn test_uniform_padding_still_applies_all_sides() {
+	l := Layout{ padding: 4 }
+	assert l.pad_top() == 4 && l.pad_right() == 4
+	assert l.pad_bottom() == 4 && l.pad_left() == 4
+	l2 := Layout{
+		padding:      4
+		padding_top:  0
+		margin:       2
+		margin_right: 7
+	}
+	assert l2.pad_top() == 0
+	assert l2.mar_right() == 7
+	assert l2.mar_left() == 2
+}

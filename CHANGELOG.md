@@ -6,7 +6,11 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
-_(nothing yet)_
+- Layout: `gap` between children along the main axis, and per-side
+  padding/margin overrides (`padding_top/right/bottom/left`,
+  `margin_*`, `-1` = fall back to the uniform value). Helpers
+  `Layout.pad_*`/`mar_*` expose the effective values. Fully
+  backward compatible with the uniform fields.
 
 ## [0.3.0] - 2026-12-30
 
