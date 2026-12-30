@@ -345,6 +345,78 @@ fn test_no_wrap_keeps_single_line_overflow() {
 	assert root.children[2].x == 16 && root.children[2].y == 0
 }
 
+fn test_absolute_child_at_content_offset() {
+	mut abs := leaf_node(3, 2)
+	abs.layout.absolute = true
+	abs.layout.offset_x = 5
+	abs.layout.offset_y = 1
+	mut root := container_node(Layout{
+		direction: .row
+		padding:   1
+	}, [leaf_node(4, 2), abs])
+	layout_root(mut root, 20, 10)
+	// flow child at padded origin; absolute at origin + offset.
+	assert root.children[0].x == 1 && root.children[0].y == 1
+	assert root.children[1].x == 6 && root.children[1].y == 2
+	assert root.children[1].w == 3 && root.children[1].h == 2
+}
+
+fn test_absolute_child_does_not_consume_flow_space() {
+	mut abs := leaf_node(10, 10)
+	abs.layout.absolute = true
+	mut root := container_node(Layout{ direction: .row }, [
+		abs,
+		leaf_node(4, 1),
+	])
+	layout_root(mut root, 20, 10)
+	assert root.children[1].x == 0 && root.children[1].y == 0
+}
+
+fn test_absolute_excluded_from_natural_size() {
+	mut abs := leaf_node(10, 5)
+	abs.layout.absolute = true
+	root := container_node(Layout{ direction: .row }, [leaf_node(4, 1), abs])
+	w, h := natural_size(root)
+	assert w == 4 && h == 1
+}
+
+fn test_absolute_explicit_size_overrides_natural() {
+	mut abs := leaf_node(2, 2)
+	abs.layout.absolute = true
+	abs.layout.offset_x = 3
+	abs.layout.offset_y = 3
+	abs.layout.width = 7
+	abs.layout.height = 1
+	mut root := container_node(Layout{ direction: .column }, [abs])
+	layout_root(mut root, 20, 10)
+	assert root.children[0].x == 3 && root.children[0].y == 3
+	assert root.children[0].w == 7 && root.children[0].h == 1
+}
+
+fn test_absolute_negative_offset_allowed() {
+	mut abs := leaf_node(2, 2)
+	abs.layout.absolute = true
+	abs.layout.offset_x = -1
+	mut root := container_node(Layout{ direction: .column }, [abs])
+	layout_root(mut root, 20, 10)
+	assert root.children[0].x == -1 && root.children[0].y == 0
+}
+
+fn test_wrap_skips_absolute_children_in_packing() {
+	mut abs := leaf_node(8, 2)
+	abs.layout.absolute = true
+	mut root := container_node(Layout{
+		direction: .row
+		wrap:      true
+	}, [leaf_node(8, 2), abs, leaf_node(8, 2), leaf_node(8, 2)])
+	layout_root(mut root, 20, 10)
+	// flow packing is 8+8 on line 1, third flow child wraps to line 2;
+	// the absolute child sits at the origin regardless.
+	assert root.children[2].x == 8 && root.children[2].y == 0
+	assert root.children[3].x == 0 && root.children[3].y == 2
+	assert root.children[1].x == 0 && root.children[1].y == 0
+}
+
 fn test_natural_size_ignores_wrap() {
 	root := container_node(Layout{
 		direction: .row

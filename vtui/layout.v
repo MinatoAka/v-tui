@@ -40,7 +40,14 @@ pub mut:
 	// container's main-axis size at layout time. natural_size stays
 	// single-line, so wrap takes effect when the container receives a
 	// bounded size (explicit width/height or grow/stretch from parent).
-	wrap           bool
+	wrap bool
+	// absolute removes the node from flow: it is placed at the parent's
+	// content origin plus (offset_x, offset_y), sized by its explicit
+	// or natural size. Absolute children do not affect siblings,
+	// grow/justify, wrap packing, or the parent's natural size.
+	absolute       bool
+	offset_x       int
+	offset_y       int
 	padding        int
 	padding_top    int = -1
 	padding_right  int = -1
@@ -161,6 +168,9 @@ pub fn natural_size(node &Node) (int, int) {
 		mut main_sum := 0
 		mut cross_max := 0
 		for child in node.children {
+			if child.layout.absolute {
+				continue
+			}
 			cw, ch := natural_size(child)
 			ow := cw + child.layout.mar_left() + child.layout.mar_right()
 			oh := ch + child.layout.mar_top() + child.layout.mar_bottom()
@@ -264,12 +274,23 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 		outer_cross << nat_cross + cross_margins
 	}
 
+	// Partition flow vs absolute children.
+	mut flow_idx := []int{}
+	mut abs_idx := []int{}
+	for i in 0 .. node.children.len {
+		if node.children[i].layout.absolute {
+			abs_idx << i
+		} else {
+			flow_idx << i
+		}
+	}
+
 	// Split children into lines (a single line unless wrap is on).
 	mut lines := [][]int{}
 	if node.layout.wrap {
 		mut cur := []int{}
 		mut cur_used := 0
-		for i in 0 .. node.children.len {
+		for i in flow_idx {
 			mut add := outer_main[i]
 			if cur.len > 0 {
 				add += gap
@@ -287,11 +308,7 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 			lines << cur.clone()
 		}
 	} else {
-		mut all := []int{}
-		for i in 0 .. node.children.len {
-			all << i
-		}
-		lines << all
+		lines << flow_idx.clone()
 	}
 
 	mut main_sizes := []int{len: node.children.len}
@@ -400,5 +417,17 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 		if li < lines.len - 1 {
 			cross_cursor += gap
 		}
+	}
+
+	// Absolute children: placed at the content origin plus their
+	// offsets, sized by explicit or natural size. Margins do not apply.
+	for i in abs_idx {
+		child := node.children[i]
+		aw := if child.layout.width >= 0 { child.layout.width } else { naturals_w[i] }
+		ah := if child.layout.height >= 0 { child.layout.height } else { naturals_h[i] }
+		mut copy_child := child
+		layout_node(mut copy_child, content_x + child.layout.offset_x,
+			content_y + child.layout.offset_y, aw, ah)
+		node.children[i] = copy_child
 	}
 }

@@ -253,7 +253,14 @@ gap       int
 // container's main-axis size at layout time. natural_size stays
 // single-line, so wrap takes effect when the container receives a
 // bounded size (explicit width/height or grow/stretch from parent).
-wrap           bool
+wrap bool
+// absolute removes the node from flow: it is placed at the parent's
+// content origin plus (offset_x, offset_y), sized by its explicit
+// or natural size. Absolute children do not affect siblings,
+// grow/justify, wrap packing, or the parent's natural size.
+absolute       bool
+offset_x       int
+offset_y       int
 padding        int
 padding_top    int = -1
 padding_right  int = -1

@@ -23,6 +23,10 @@ const blue = tui.Color{ r: 28, g: 60, b: 120 }
 const slate = tui.Color{ r: 50, g: 50, b: 64 }
 
 fn build_tree(st &DemoState) vtui.Node {
+	mut badge := vtui.text_node('v0.9')
+	badge.layout.absolute = true
+	badge.layout.offset_x = 62
+	badge.layout.offset_y = 0
 	header := vtui.box(vtui.Layout{
 		direction: .row
 		height:    3
@@ -30,6 +34,7 @@ fn build_tree(st &DemoState) vtui.Node {
 		align:     .center
 	}, indigo, [
 		vtui.text_node('v-tui - demo App facade 你好'),
+		badge,
 	])
 	input_title := if st.focus == 0 { 'Input *active*:' } else { 'Input:' }
 	list_title := if st.focus == 1 { 'List *active*:' } else { 'List:' }

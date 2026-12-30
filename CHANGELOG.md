@@ -6,6 +6,11 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+- Layout absolute positioning: `Layout.absolute` with `offset_x`/
+  `offset_y` places a child at the parent's content origin plus the
+  offset (explicit or natural size), outside flow — it does not
+  affect siblings, grow/justify, wrap packing, or natural size. The
+  demo shows a header badge placed this way.
 - Layout wrap: `Layout.wrap` breaks children into multiple lines when
   they exceed the container's main-axis size at layout time (grow and
   justify then apply per line; `natural_size` stays single-line). The
