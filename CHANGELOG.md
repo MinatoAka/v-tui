@@ -6,6 +6,10 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+_(nothing yet)_
+
+## [0.11.0] - 2026-12-30
+
 - Windows: demo and `examples/counter` cross-compile for
   Windows/amd64 in CI (mingw); no platform-specific code changes were
   needed — `term.ui` reports 1-based mouse coordinates on both
@@ -14,6 +18,9 @@ the API is not stable and may change between versions.
 - CI: native Windows job (`windows-latest` + prebuilt V 0.5.3) runs
   the `vtui` unit tests and builds/smoke-starts the demo on Windows
   itself, in addition to the Linux cross-compile check.
+- Docs: the README's Platform support section states the Windows
+  limitation explicitly (native tests pass in CI; interactive runtime
+  untested — CI has no console — left for users to exercise).
 
 ## [0.10.0] - 2026-12-30
 
