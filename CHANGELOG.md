@@ -6,12 +6,21 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+_(nothing yet)_
+
+## [0.3.0] - 2026-12-30
+
 - Renderer: double-width rune support (CJK/emoji) — `rune_width`,
   continuation cells `Cell.cont`, pair maintenance on overwrite, and
   column-based intrinsic text width. Combining marks are skipped.
 - CI: runtime smoke test of the demo via tmux (screen capture, send
   Tab/+/Esc, assert the text changes) in addition to unit tests and
-  builds.
+  builds. Smoke keys are sent separately: `term.ui` coalesces batched
+  input bytes into a single event.
+- Docs: all GitHub-visible documentation (README, CHANGELOG, repo
+  About, code comments) switched to English; README shortened with
+  details in the `v doc` comments; badges added (CI, license, version,
+  language, platform, Saweria).
 
 ## [0.2.0] - 2026-12-30
 
