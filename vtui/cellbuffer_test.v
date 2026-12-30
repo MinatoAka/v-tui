@@ -97,3 +97,54 @@ fn test_clear_fills_all_cells() {
 		assert cell.bg == indigo
 	}
 }
+
+fn test_rune_width_classes() {
+	assert rune_width(`a`) == 1
+	assert rune_width(`é`) == 1
+	assert rune_width(`あ`) == 2
+	assert rune_width(`한`) == 2
+	assert rune_width(`好`) == 2
+	assert rune_width(`\n`) == 0
+	assert rune_width(`\u0301`) == 0
+}
+
+fn test_set_text_wide_rune_takes_two_cells() {
+	mut b := new_cell_buffer(6, 1)
+	b.set_text(0, 0, 'aあb', white, black)
+	assert b.get_cell(0, 0).ch == `a`
+	assert b.get_cell(1, 0).ch == `あ`
+	assert !b.get_cell(1, 0).cont
+	assert b.get_cell(2, 0).cont
+	assert b.get_cell(3, 0).ch == `b`
+}
+
+fn test_set_text_wide_at_right_edge_clipped_whole() {
+	mut b := new_cell_buffer(3, 1)
+	b.set_text(2, 0, 'あa', white, black)
+	// wide tidak muat di kolom terakhir: dibuang utuh, 'a' ter-clip juga.
+	assert b.get_cell(2, 0) == blank_cell()
+}
+
+fn test_overwrite_wide_origin_clears_continuation() {
+	mut b := new_cell_buffer(4, 1)
+	b.set_text(0, 0, 'あ', white, black)
+	b.set_text(0, 0, 'x', white, indigo)
+	assert b.get_cell(0, 0).ch == `x`
+	assert !b.get_cell(1, 0).cont
+	assert b.get_cell(1, 0).ch == ` `
+	assert b.get_cell(1, 0).bg == indigo
+}
+
+fn test_overwrite_continuation_clears_origin() {
+	mut b := new_cell_buffer(4, 1)
+	b.set_text(0, 0, 'あ', white, black)
+	b.set_text(1, 0, 'y', white, indigo)
+	assert b.get_cell(1, 0).ch == `y`
+	assert b.get_cell(0, 0).ch == ` `
+	assert !b.get_cell(0, 0).cont
+}
+
+fn test_text_node_wide_intrinsic_width() {
+	assert text_node('あa').intrinsic_width == 3
+	assert text_node('héllo').intrinsic_width == 5
+}

@@ -3,8 +3,8 @@
 Framework TUI untuk [V](https://vlang.org) — renderer sel modern
 (layout flexbox-lite + state reaktif ringan) di atas primitif `term.ui`
 stdlib. Beda aliran dari MVU-nya termkit/bobatea komunitas: v-tui
-deklaratif-reaktif. Lisensi MIT. Status: **0.2.0** (rilis terbaru; 0.1.0
-adalah fondasi awal) — renderer, layout, widget, reaktif minimal, dan
+deklaratif-reaktif. Lisensi MIT. Status: **0.3.0-dev** di `main` (0.2.0
+adalah rilis terbaru) — renderer, layout, widget, reaktif minimal, dan
 App facade sudah jalan; API belum stabil (pre-1.0).
 
 ## Status milestone
@@ -92,10 +92,11 @@ terlihat lintas callback. Lihat `examples/counter`.
 
 ## Status kejujuran
 
-Proyek muda (0.1.0) di atas V **pre-1.0**: API `term.ui` dan API v-tui
-sendiri bisa berubah antar-versi; layout masih flex-lite (padding/margin
-seragam, tanpa gap/wrap/absolute; lebar teks dihitung per-rune, belum
-memperlakukan karakter double-width). Fokus saat ini Unix/Termux.
+Proyek muda di atas V **pre-1.0**: API `term.ui` dan API v-tui sendiri
+bisa berubah antar-versi; layout masih flex-lite (padding/margin
+seragam, tanpa gap/wrap/absolute). Rune double-width (CJK/emoji) sudah
+ditangani renderer; combining marks dilewati. Fokus saat ini
+Unix/Termux.
 
 ## Test
 

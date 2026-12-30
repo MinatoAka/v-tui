@@ -66,10 +66,14 @@ pub fn leaf_node(width int, height int) Node {
 }
 
 // text_node membuat node daun berisi teks satu baris; lebar intrinsiknya
-// adalah jumlah rune teks.
+// adalah jumlah lebar kolom rune teks (CJK/emoji = 2).
 pub fn text_node(text string) Node {
+	mut w := 0
+	for r in text.runes() {
+		w += rune_width(r)
+	}
 	return Node{
-		intrinsic_width:  text.runes().len
+		intrinsic_width:  w
 		intrinsic_height: 1
 		text:             text
 	}

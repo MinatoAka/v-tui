@@ -6,7 +6,11 @@ bisa berubah antar-versi.
 
 ## [Unreleased]
 
-_(belum ada perubahan)_
+- Renderer: dukungan rune double-width (CJK/emoji) — `rune_width`, sel
+  lanjutan `Cell.cont`, pemeliharaan pasangan saat menimpa, lebar intrinsik
+  teks berbasis kolom. Combining marks dilewati.
+- CI: smoke test runtime demo lewat tmux (capture layar, kirim Tab/+/Esc,
+  pastikan teks berubah) selain unit test dan build.
 
 ## [0.2.0] - 2026-12-30
 

@@ -28,7 +28,7 @@ fn build_tree(st &DemoState) vtui.Node {
 		padding:   1
 		align:     .center
 	}, indigo, [
-		vtui.text_node('v-tui - demo App facade'),
+		vtui.text_node('v-tui - demo App facade 你好'),
 	])
 	input_title := if st.focus == 0 { 'Input *aktif*:' } else { 'Input:' }
 	list_title := if st.focus == 1 { 'List *aktif*:' } else { 'List:' }

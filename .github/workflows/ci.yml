@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install deps
-        run: sudo apt-get update && sudo apt-get install -y clang make libgc-dev tcc git
+        run: sudo apt-get update && sudo apt-get install -y clang make libgc-dev tcc git tmux
 
       - name: Build V from source
         run: |
@@ -28,3 +28,23 @@ jobs:
           v -cc clang -d use_bundled_libgc -o /tmp/v_tui .
           v -cc clang -d use_bundled_libgc -o /tmp/vtui_hello examples/hello
           v -cc clang -d use_bundled_libgc -o /tmp/vtui_counter examples/counter
+
+      - name: Smoke test demo runtime (tmux)
+        run: |
+          tmux new-session -d -s smoke -x 80 -y 24 /tmp/v_tui
+          for i in $(seq 1 15); do
+            tmux capture-pane -t smoke -p > /tmp/smoke.txt 2>/dev/null || true
+            grep -q "count = 0" /tmp/smoke.txt && break
+            sleep 1
+          done
+          grep -q "count = 0" /tmp/smoke.txt
+          grep -q "demo App facade" /tmp/smoke.txt
+          tmux send-keys -t smoke Tab Tab +
+          for i in $(seq 1 15); do
+            tmux capture-pane -t smoke -p > /tmp/smoke2.txt 2>/dev/null || true
+            grep -q "count = 1" /tmp/smoke2.txt && break
+            sleep 1
+          done
+          grep -q "count = 1" /tmp/smoke2.txt
+          tmux send-keys -t smoke Escape || true
+          tmux kill-session -t smoke 2>/dev/null || true

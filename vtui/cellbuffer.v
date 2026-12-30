@@ -3,12 +3,15 @@ module vtui
 import term.ui as tui
 
 // Cell adalah satu sel layar: rune yang digambar beserta warnanya.
+// cont=true menandai sel lanjutan kedua dari rune double-width (CJK/emoji);
+// sel cont tidak digambar sebagai glyph tersendiri oleh renderer.
 pub struct Cell {
 pub mut:
 	ch   rune      = ` `
 	fg   tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
 	bg   tui.Color
 	bold bool
+	cont bool
 }
 
 // blank_cell mengembalikan sel kosong default (spasi, fg putih, bg hitam).
@@ -51,21 +54,92 @@ pub fn (b &CellBuffer) get_cell(x int, y int) Cell {
 	return b.cells[y * b.width + x]
 }
 
-// set_cell menulis sel di (x, y); di luar batas adalah no-op (clip).
-pub fn (mut b CellBuffer) set_cell(x int, y int, cell Cell) {
-	if b.in_bounds(x, y) {
-		b.cells[y * b.width + x] = cell
+// rune_width mengembalikan lebar kolom sebuah rune: 2 untuk CJK/emoji
+// (fullwidth), 0 untuk kontrol dan combining marks, 1 lainnya.
+pub fn rune_width(r rune) int {
+	v := int(r)
+	if v == 0 || v < 32 || (v >= 0x7f && v < 0xa0) {
+		return 0
 	}
+	if v >= 0x300 && v <= 0x36f {
+		return 0
+	}
+	if (v >= 0x1100 && v <= 0x115f) || v == 0x2329 || v == 0x232a
+		|| (v >= 0x2e80 && v <= 0x303e) || (v >= 0x3041 && v <= 0xa4cf)
+		|| (v >= 0xac00 && v <= 0xd7a3) || (v >= 0xf900 && v <= 0xfaff)
+		|| (v >= 0xfe10 && v <= 0xfe19) || (v >= 0xfe30 && v <= 0xfe6f)
+		|| (v >= 0xff00 && v <= 0xff60) || (v >= 0xffe0 && v <= 0xffe6)
+		|| (v >= 0x1f300 && v <= 0x1f64f) || (v >= 0x1f680 && v <= 0x1f6ff)
+		|| (v >= 0x1f900 && v <= 0x1f9ff) || (v >= 0x20000 && v <= 0x3fffd) {
+		return 2
+	}
+	return 1
 }
 
-// set_text menulis string mulai (x, y) dengan fg/bg seragam; ter-clip di tepi kanan/bawah.
+// set_cell menulis sel di (x, y); di luar batas adalah no-op (clip).
+// Menimpa separuh pasangan double-width membersihkan separuh lainnya
+// menjadi spasi dengan gaya sel baru.
+pub fn (mut b CellBuffer) set_cell(x int, y int, cell Cell) {
+	if !b.in_bounds(x, y) {
+		return
+	}
+	idx := y * b.width + x
+	existing := b.cells[idx]
+	if !existing.cont && rune_width(existing.ch) == 2 && !cell.cont && rune_width(cell.ch) != 2 {
+		if b.in_bounds(x + 1, y) && b.cells[idx + 1].cont {
+			b.cells[idx + 1] = Cell{
+				ch: ` `
+				fg: cell.fg
+				bg: cell.bg
+			}
+		}
+	}
+	if existing.cont && !cell.cont && x > 0 {
+		prev := b.cells[idx - 1]
+		if !prev.cont && rune_width(prev.ch) == 2 {
+			b.cells[idx - 1] = Cell{
+				ch: ` `
+				fg: cell.fg
+				bg: cell.bg
+			}
+		}
+	}
+	b.cells[idx] = cell
+}
+
+// set_text menulis string mulai (x, y) dengan fg/bg seragam. Rune
+// double-width memakai dua sel (kedua bertanda cont); rune lebar-0
+// dilewati. Ter-clip di tepi kanan/bawah (rune wide di tepi dibuang utuh).
 pub fn (mut b CellBuffer) set_text(x int, y int, text string, fg tui.Color, bg tui.Color) {
-	for i, ch in text.runes() {
-		b.set_cell(x + i, y, Cell{
-			ch: ch
-			fg: fg
-			bg: bg
-		})
+	mut cx := x
+	for ch in text.runes() {
+		w := rune_width(ch)
+		if w == 0 {
+			continue
+		}
+		if w == 2 {
+			if b.in_bounds(cx, y) && b.in_bounds(cx + 1, y) {
+				b.set_cell(cx, y, Cell{
+					ch: ch
+					fg: fg
+					bg: bg
+				})
+				b.set_cell(cx + 1, y, Cell{
+					ch:   ` `
+					fg:   fg
+					bg:   bg
+					cont: true
+				})
+			}
+			cx += 2
+		} else {
+			b.set_cell(cx, y, Cell{
+				ch: ch
+				fg: fg
+				bg: bg
+			})
+			cx++
+		}
 	}
 }
 
@@ -143,7 +217,11 @@ pub fn draw_changes(mut ctx &tui.Context, changes []Change) {
 		for j < changes.len && changes[j].y == first.y && changes[j].cell.fg == first.cell.fg
 			&& changes[j].cell.bg == first.cell.bg && changes[j].cell.bold == first.cell.bold
 			&& changes[j].x == first.x + (j - i) {
-			runes << changes[j].cell.ch
+			// Sel lanjutan rune wide tidak ikut digambar: glyph wide sudah
+			// menempati dua kolom di terminal.
+			if !changes[j].cell.cont {
+				runes << changes[j].cell.ch
+			}
 			j++
 		}
 		ctx.reset()
