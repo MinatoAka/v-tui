@@ -1,0 +1,30 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install deps
+        run: sudo apt-get update && sudo apt-get install -y clang make libgc-dev tcc git
+
+      - name: Build V from source
+        run: |
+          git clone --depth=1 https://github.com/vlang/v "$RUNNER_TEMP/v-src"
+          make -C "$RUNNER_TEMP/v-src"
+          echo "$RUNNER_TEMP/v-src" >> "$GITHUB_PATH"
+
+      - name: Test vtui
+        run: v -cc clang -d use_bundled_libgc test ./vtui
+
+      - name: Build demo + examples
+        run: |
+          v -cc clang -d use_bundled_libgc -o /tmp/v_tui .
+          v -cc clang -d use_bundled_libgc -o /tmp/vtui_hello examples/hello
+          v -cc clang -d use_bundled_libgc -o /tmp/vtui_counter examples/counter
