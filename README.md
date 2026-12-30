@@ -3,7 +3,8 @@
 Framework TUI untuk [V](https://vlang.org) — renderer sel modern
 (layout flexbox-lite + state reaktif ringan) di atas primitif `term.ui`
 stdlib. Beda aliran dari MVU-nya termkit/bobatea komunitas: v-tui
-deklaratif-reaktif. Lisensi MIT. Status: **M0 scaffold** (pre-1.0).
+deklaratif-reaktif. Lisensi MIT. Status: **0.1.0** — renderer, layout,
+widget, dan reaktif minimal sudah jalan; API belum stabil (pre-1.0).
 
 ## Status milestone
 
@@ -17,7 +18,9 @@ deklaratif-reaktif. Lisensi MIT. Status: **M0 scaffold** (pre-1.0).
   handling (`vtui/widgets.v` + test); demo interaktif di `main.v`.
 - [x] **M4 — Reaktif**: `Signal[T]` + `Tracker` (render-on-dirty);
   contoh counter interaktif di `main.v` (`vtui/reactive.v` + test).
-- [ ] **M5 — Pola rilis**: CHANGELOG, `examples/`, tag `v0.1.0`.
+- [ ] **M5 — Pola rilis**: CHANGELOG + `examples/` + README jujur soal
+  status sudah siap **lokal** di 0.1.0; tag/push ke GitHub menyusul
+  lewat alur rilis deployer.
 
 Arsitektur berlapis: L0 primitif `term.ui` → L1 CellBuffer+diff →
 L2 layout flex-lite → L3 Signal reaktif minimal → L4 widget MVP.
@@ -43,14 +46,32 @@ jadi build hello-world butuh flag eksplisit:
 v -cc clang -d use_bundled_libgc -o hello .
 ```
 
-## Menjalankan hello-world (M0)
+## Menjalankan
+
+Demo interaktif utama di root repo (Input/List/Progress/Counter):
 
 ```bash
 cd /root/v-tui
-v run .        # atau: v . -o hello && ./hello
+v run .        # atau build: v -o v_tui . && ./v_tui
 ```
 
-Teks statis tampil di layar; tekan `q` atau `Esc` untuk keluar.
+Contoh terpisah di `examples/`:
+
+```bash
+v -o hello examples/hello && ./hello          # teks statis via buffer
+v -o counter examples/counter && ./counter    # Signal + Tracker
+```
+
+Di mesin proot tambahkan flag `-cc clang -d use_bundled_libgc`
+(lihat bagian Prasyarat). Keluar dengan `q` atau `Esc` tergantung
+contoh.
+
+## Status kejujuran
+
+Proyek muda (0.1.0) di atas V **pre-1.0**: API `term.ui` dan API v-tui
+sendiri bisa berubah antar-versi; layout masih flex-lite (padding/margin
+seragam, tanpa gap/wrap/absolute; lebar teks dihitung per-rune, belum
+memperlakukan karakter double-width). Fokus saat ini Unix/Termux.
 
 ## Test
 
