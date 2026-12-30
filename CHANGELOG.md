@@ -6,7 +6,9 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
-_(nothing yet)_
+- Focus ring: `Node.ring` makes `paint_node` draw a `+---+`/`|` border
+  around the node's rect (after its children, in the node's fg color).
+  The demo rings the Input/List/Counter box matching the Tab focus.
 
 ## [0.5.0] - 2026-12-30
 

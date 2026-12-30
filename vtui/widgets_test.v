@@ -210,6 +210,39 @@ fn test_wrapped_text_wide_runes_by_columns() {
 	assert n.children[1].text == 'あい'
 }
 
+fn test_paint_focus_ring_border() {
+	mut root := box(Layout{ direction: .column }, tui.Color{ r: 63, g: 81, b: 181 }, [
+		text_node('hi'),
+	])
+	root.ring = true
+	layout_root(mut root, 10, 5)
+	mut b := new_cell_buffer(10, 5)
+	paint_node(mut b, root, tui.Color{})
+	assert b.get_cell(0, 0).ch == `+`
+	assert b.get_cell(9, 0).ch == `+`
+	assert b.get_cell(0, 4).ch == `+`
+	assert b.get_cell(9, 4).ch == `+`
+	assert b.get_cell(5, 0).ch == `-`
+	assert b.get_cell(5, 4).ch == `-`
+	assert b.get_cell(0, 2).ch == `|`
+	assert b.get_cell(9, 2).ch == `|`
+}
+
+fn test_paint_no_ring_by_default() {
+	mut root := box(Layout{
+		direction: .column
+		padding:   1
+	}, tui.Color{ r: 63, g: 81, b: 181 }, [
+		text_node('hi'),
+	])
+	layout_root(mut root, 10, 5)
+	mut b := new_cell_buffer(10, 5)
+	paint_node(mut b, root, tui.Color{})
+	// text starts at padded (1,1); corners stay plain bg spaces.
+	assert b.get_cell(1, 1).ch == `h`
+	assert b.get_cell(0, 0).ch == ` `
+}
+
 fn test_wrapped_text_empty_is_one_line() {
 	n := wrapped_text_node('', 5)
 	assert n.children.len == 1

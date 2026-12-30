@@ -427,4 +427,39 @@ pub fn paint_node(mut b CellBuffer, node &Node, inherited tui.Color) {
 	for child in node.children {
 		paint_node(mut b, child, effective)
 	}
+	if node.ring && node.w > 0 && node.h > 0 {
+		for xx in node.x .. node.x + node.w {
+			b.set_cell(xx, node.y, Cell{
+				ch: `-`
+				fg: node.fg
+				bg: effective
+			})
+			b.set_cell(xx, node.y + node.h - 1, Cell{
+				ch: `-`
+				fg: node.fg
+				bg: effective
+			})
+		}
+		for yy in node.y .. node.y + node.h {
+			b.set_cell(node.x, yy, Cell{
+				ch: `|`
+				fg: node.fg
+				bg: effective
+			})
+			b.set_cell(node.x + node.w - 1, yy, Cell{
+				ch: `|`
+				fg: node.fg
+				bg: effective
+			})
+		}
+		for cx in [node.x, node.x + node.w - 1] {
+			for cy in [node.y, node.y + node.h - 1] {
+				b.set_cell(cx, cy, Cell{
+					ch: `+`
+					fg: node.fg
+					bg: effective
+				})
+			}
+		}
+	}
 }

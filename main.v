@@ -34,7 +34,7 @@ fn build_tree(st &DemoState) vtui.Node {
 	input_title := if st.focus == 0 { 'Input *active*:' } else { 'Input:' }
 	list_title := if st.focus == 1 { 'List *active*:' } else { 'List:' }
 	counter_title := if st.focus == 2 { 'Counter *active*:' } else { 'Counter:' }
-	left := vtui.container_node(vtui.Layout{
+	mut left := vtui.container_node(vtui.Layout{
 		direction: .column
 		width:     34
 		padding:   1
@@ -59,7 +59,7 @@ fn build_tree(st &DemoState) vtui.Node {
 		]),
 	])
 	percent := int(st.progress * 100 + 0.5)
-	right := vtui.container_node(vtui.Layout{
+	mut right := vtui.container_node(vtui.Layout{
 		direction: .column
 		grow:      1
 		padding:   1
@@ -84,6 +84,9 @@ fn build_tree(st &DemoState) vtui.Node {
 			vtui.wrapped_text_node('Long text wraps automatically to the box width, word by word.', 36),
 		]),
 	])
+	left.children[0].ring = st.focus == 0
+	left.children[1].ring = st.focus == 1
+	right.children[1].ring = st.focus == 2
 	body := vtui.container_node(vtui.Layout{
 		direction: .row
 		grow:      1
