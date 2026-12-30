@@ -6,7 +6,10 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
-_(nothing yet)_
+- Renderer grapheme-lite joining: ZWJ emoji sequences keep only their
+  first glyph (2 columns), VS16 upgrades a preceding width-1 glyph to
+  wide, and skin-tone modifiers/variation selectors are width-0 in
+  `rune_width`. Combining marks remain skipped.
 
 ## [0.6.0] - 2026-12-30
 

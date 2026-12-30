@@ -64,6 +64,12 @@ pub fn rune_width(r rune) int {
 	if v >= 0x300 && v <= 0x36f {
 		return 0
 	}
+	// ZWJ, variation selectors, and emoji skin-tone modifiers never
+	// occupy a column of their own (set_text merges them into the
+	// previous glyph's cell).
+	if v == 0x200d || (v >= 0xfe00 && v <= 0xfe0f) || (v >= 0x1f3fb && v <= 0x1f3ff) {
+		return 0
+	}
 	if (v >= 0x1100 && v <= 0x115f) || v == 0x2329 || v == 0x232a
 		|| (v >= 0x2e80 && v <= 0x303e) || (v >= 0x3041 && v <= 0xa4cf)
 		|| (v >= 0xac00 && v <= 0xd7a3) || (v >= 0xf900 && v <= 0xfaff)
@@ -110,10 +116,36 @@ pub fn (mut b CellBuffer) set_cell(x int, y int, cell Cell) {
 // set_text writes a string starting at (x, y) with a uniform fg/bg.
 // Double-width runes occupy two cells (the second tagged cont);
 // zero-width runes are skipped. Clipped at the right/bottom edges
-// (a wide rune at the edge is dropped whole).
+// (a wide rune at the edge is dropped whole). Grapheme-lite joining:
+// a ZWJ sequence keeps only its first glyph (the rest is skipped),
+// and VS16 upgrades a preceding width-1 glyph to wide.
 pub fn (mut b CellBuffer) set_text(x int, y int, text string, fg tui.Color, bg tui.Color) {
 	mut cx := x
+	mut join_next := false
 	for ch in text.runes() {
+		if ch == `\u200d` {
+			join_next = true
+			continue
+		}
+		if join_next {
+			join_next = false
+			continue
+		}
+		if ch == `\ufe0f` {
+			if cx > x && b.in_bounds(cx, y) {
+				prev := b.get_cell(cx - 1, y)
+				if !prev.cont && rune_width(prev.ch) == 1 {
+					b.set_cell(cx, y, Cell{
+						ch:   ` `
+						fg:   prev.fg
+						bg:   prev.bg
+						cont: true
+					})
+					cx++
+				}
+			}
+			continue
+		}
 		w := rune_width(ch)
 		if w == 0 {
 			continue

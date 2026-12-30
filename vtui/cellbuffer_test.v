@@ -106,6 +106,34 @@ fn test_rune_width_classes() {
 	assert rune_width(`好`) == 2
 	assert rune_width(`\n`) == 0
 	assert rune_width(`\u0301`) == 0
+	assert rune_width(`\u200d`) == 0
+	assert rune_width(`\ufe0f`) == 0
+	assert rune_width(`🏽`) == 0
+}
+
+fn test_set_text_zwj_sequence_keeps_first_glyph_only() {
+	mut b := new_cell_buffer(6, 1)
+	b.set_text(0, 0, 'a👨‍👩‍👧b', white, black)
+	assert b.get_cell(0, 0).ch == `a`
+	assert b.get_cell(1, 0).ch == `👨`
+	assert b.get_cell(2, 0).cont
+	assert b.get_cell(3, 0).ch == `b`
+}
+
+fn test_set_text_vs16_upgrades_previous_glyph_to_wide() {
+	mut b := new_cell_buffer(4, 1)
+	b.set_text(0, 0, '❤️x', white, black)
+	assert b.get_cell(0, 0).ch == `❤`
+	assert b.get_cell(1, 0).cont
+	assert b.get_cell(2, 0).ch == `x`
+}
+
+fn test_set_text_skin_tone_modifier_dropped() {
+	mut b := new_cell_buffer(4, 1)
+	b.set_text(0, 0, '👍🏽x', white, black)
+	assert b.get_cell(0, 0).ch == `👍`
+	assert b.get_cell(1, 0).cont
+	assert b.get_cell(2, 0).ch == `x`
 }
 
 fn test_set_text_wide_rune_takes_two_cells() {

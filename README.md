@@ -12,7 +12,8 @@ on the stdlib `term.ui` primitives: cell-buffer diff renderer,
 flex-lite layout, Box/Text/Input/List/Progress widgets, `Signal`
 reactivity, and an App facade (`new_app` + hooks + `run()`).
 
-MIT licensed. **Status: 0.6.0** (latest release; blueprint milestones
+MIT licensed. **Status: 0.7.0-dev** on `main` (0.6.0 is the latest
+release; blueprint milestones
 M0–M5 complete). The API is **not
 stable yet** — v-tui sits on pre-1.0 V, and layout is still flex-lite
 (no absolute positioning; text wrapping is widget-level). Current
