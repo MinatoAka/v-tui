@@ -40,7 +40,9 @@ jobs:
           echo "--- initial screen ---"; cat /tmp/smoke.txt || true
           grep -q "count = 0" /tmp/smoke.txt
           grep -q "demo App facade" /tmp/smoke.txt
-          tmux send-keys -t smoke Tab Tab +
+          tmux send-keys -t smoke Tab; sleep 0.5
+          tmux send-keys -t smoke Tab; sleep 0.5
+          tmux send-keys -t smoke +
           for i in $(seq 1 30); do
             tmux capture-pane -t smoke -p > /tmp/smoke2.txt 2>/dev/null || true
             grep -q "count = 1" /tmp/smoke2.txt && break
