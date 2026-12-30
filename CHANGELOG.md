@@ -6,6 +6,10 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+_(nothing yet)_
+
+## [0.8.0] - 2026-12-30
+
 - App resize events: `.resized` events now mark the frame dirty
   explicitly and notify the optional `on_resize(width, height)` hook
   (the per-frame size poll remains as a safety net).
