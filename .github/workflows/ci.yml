@@ -12,7 +12,7 @@ jobs:
       - uses: actions/checkout@v4
 
       - name: Install deps
-        run: sudo apt-get update && sudo apt-get install -y clang make libgc-dev tcc git tmux
+        run: sudo apt-get update && sudo apt-get install -y clang make libgc-dev tcc git tmux gcc-mingw-w64-x86-64
 
       - name: Build V from source
         run: |
@@ -34,6 +34,12 @@ jobs:
           v -cc clang -d use_bundled_libgc -o /tmp/vtui_hello examples/hello
           v -cc clang -d use_bundled_libgc -o /tmp/vtui_counter examples/counter
           v -cc clang -d use_bundled_libgc -o /tmp/vtui_bench examples/bench
+
+      - name: Cross-compile for Windows (build check)
+        run: |
+          v -os windows -d use_bundled_libgc -o /tmp/v_tui.exe .
+          v -os windows -d use_bundled_libgc -o /tmp/vtui_counter.exe examples/counter
+          file /tmp/v_tui.exe /tmp/vtui_counter.exe
 
       - name: Smoke test demo runtime (tmux)
         run: |

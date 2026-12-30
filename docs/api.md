@@ -532,7 +532,7 @@ backgrounds inherit the nearest effective bg above them (from paint_bg).
 
 ## Known limitations
 
-- Unix/Termux focus; Windows is deferred.
+- Windows builds cross-compile in CI (runtime not yet exercised there).
 - Layout is flex-lite: no wrap/absolute positioning; text wrapping is
   a widget, not a layout property.
 - Combining marks are skipped; `Cell` holds a single rune.

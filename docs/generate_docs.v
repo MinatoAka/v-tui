@@ -103,7 +103,7 @@ fn main() {
 	}
 	out << '## Known limitations'
 	out << ''
-	out << '- Unix/Termux focus; Windows is deferred.'
+	out << '- Windows builds cross-compile in CI (runtime not yet exercised there).'
 	out << '- Layout is flex-lite: no wrap/absolute positioning; text wrapping is'
 	out << '  a widget, not a layout property.'
 	out << '- Combining marks are skipped; `Cell` holds a single rune.'

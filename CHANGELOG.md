@@ -6,7 +6,11 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
-_(nothing yet)_
+- Windows: demo and `examples/counter` cross-compile for
+  Windows/amd64 in CI (mingw); no platform-specific code changes were
+  needed — `term.ui` reports 1-based mouse coordinates on both
+  platforms. Windows runtime is not exercised in CI yet, and
+  cross-compiled binaries build without Boehm GC (V limitation).
 
 ## [0.10.0] - 2026-12-30
 

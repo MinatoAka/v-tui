@@ -4,7 +4,7 @@
 [![License: MIT](https://img.shields.io/github/license/MinatoAka/v-tui)](LICENSE)
 [![Version](https://img.shields.io/github/v/release/MinatoAka/v-tui)](https://github.com/MinatoAka/v-tui/releases)
 [![Language: V](https://img.shields.io/badge/language-V-5d87bf)](https://vlang.org)
-![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Termux-lightgrey)
+![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20Termux-lightgrey)
 [![Support via Saweria](https://img.shields.io/badge/Support-Saweria-orange)](https://saweria.co/AKaAturDompet)
 
 **A declarative-reactive TUI framework for [V](https://vlang.org).**
@@ -13,7 +13,8 @@ primitives: you describe the interface as a tree of nodes, and the
 library handles layout, painting, and minimal diffs to the terminal —
 only changed cells are written each frame.
 
-MIT licensed · **Status: 0.10.0** (latest release) · Unix/Termux ·
+MIT licensed · **Status: 0.11.0-dev** on `main` (0.10.0 is the latest
+release) · Linux/Termux, Windows cross-compile verified in CI ·
 API not stable yet (pre-1.0 V)
 
 ## Features
