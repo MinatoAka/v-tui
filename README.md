@@ -139,6 +139,19 @@ an external project).
 The App facade ties it together: layout → paint → diff → flush,
 repainting fully on resize.
 
+## Platform support
+
+- **Linux / Termux** — primary target; the demo and examples are
+  exercised daily, in CI (unit tests + tmux runtime smoke), and via
+  screenshots.
+- **Windows** — verified in CI as far as an automated runner can:
+  the unit tests pass natively on `windows-latest` and the demo
+  builds and starts (it reaches `term.ui` init). The interactive
+  runtime has **not** been exercised against a real Windows console
+  yet — CI runners have no console to attach (`could not get stdin
+  console mode`). If you run v-tui on a real Windows console, bug
+  reports are very welcome.
+
 ## License
 
 MIT — see [LICENSE](LICENSE).

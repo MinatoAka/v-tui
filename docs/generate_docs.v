@@ -103,7 +103,9 @@ fn main() {
 	}
 	out << '## Known limitations'
 	out << ''
-	out << '- Windows builds cross-compile in CI (runtime not yet exercised there).'
+	out << '- Windows: unit tests pass natively in CI; the interactive runtime'
+	out << '  is not yet exercised there (CI runners have no console) — real-'
+	out << '  console testing is left to users for now. See the README.'
 	out << '- Layout is flex-lite: no wrap/absolute positioning; text wrapping is'
 	out << '  a widget, not a layout property.'
 	out << '- Combining marks are skipped; `Cell` holds a single rune.'

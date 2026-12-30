@@ -532,7 +532,9 @@ backgrounds inherit the nearest effective bg above them (from paint_bg).
 
 ## Known limitations
 
-- Windows builds cross-compile in CI (runtime not yet exercised there).
+- Windows: unit tests pass natively in CI; the interactive runtime
+  is not yet exercised there (CI runners have no console) — real-
+  console testing is left to users for now. See the README.
 - Layout is flex-lite: no wrap/absolute positioning; text wrapping is
   a widget, not a layout property.
 - Combining marks are skipped; `Cell` holds a single rune.
