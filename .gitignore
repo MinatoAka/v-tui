@@ -2,4 +2,8 @@
 /hello
 *.tmp.c
 /AGENTS.md
+/dist/
+/release/
+/examples/hello/hello
+/examples/counter/counter
 
