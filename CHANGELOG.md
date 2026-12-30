@@ -6,7 +6,8 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
-_(nothing yet)_
+- Docs: condensed manual API summary in `docs/api.md` (linked from the
+  README); source doc comments (`v doc`) remain canonical.
 
 ## [0.8.0] - 2026-12-30
 

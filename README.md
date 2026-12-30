@@ -67,6 +67,9 @@ API details live in the doc comments — generate them with:
 v doc ./vtui
 ```
 
+A condensed manual summary is in [docs/api.md](docs/api.md) (the
+source comments remain canonical).
+
 Start with `App` (`vtui/app.v`), then `CellBuffer`/`diff_cells`
 (`vtui/cellbuffer.v`), `Node`/`Layout` (`vtui/layout.v`), the widgets
 (`vtui/widgets.v`), and `Signal`/`Tracker` (`vtui/reactive.v`).
