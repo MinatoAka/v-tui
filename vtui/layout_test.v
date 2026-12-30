@@ -18,7 +18,7 @@ fn test_row_grow_splits_leftover() {
 	b.layout.grow = 1
 	mut root := container_node(Layout{ direction: .row }, [a, b])
 	layout_root(mut root, 10, 4)
-	// leftover 6, dibagi sama rata.
+	// leftover 6, split evenly.
 	assert root.children[0].w == 5
 	assert root.children[1].w == 5
 	assert root.children[1].x == 5
@@ -31,7 +31,7 @@ fn test_row_grow_remainder_goes_to_first() {
 	b.layout.grow = 1
 	mut root := container_node(Layout{ direction: .row }, [a, b])
 	layout_root(mut root, 9, 4)
-	// leftover 5: 2+2, sisa 1 ke anak pertama.
+	// leftover 5: 2+2, remainder 1 goes to the first child.
 	assert root.children[0].w == 5
 	assert root.children[1].w == 4
 }
@@ -114,7 +114,7 @@ fn test_nested_positions_accumulate() {
 	}, [inner])
 	layout_root(mut root, 20, 10)
 	assert root.children[0].x == 1 && root.children[0].y == 1
-	// Anak di dalam inner: x absolut 1 lalu 1+3.
+	// Children inside inner: absolute x 1, then 1+3.
 	assert root.children[0].children[0].x == 1
 	assert root.children[0].children[1].x == 4
 }

@@ -1,8 +1,9 @@
-// Demo M4 di atas App facade vtui: scene dibangun dari DemoState,
-// key ditangani on_key, sinyal count memicu redraw lewat dirty_check.
-// Routing: Tab siklus fokus Input->List->Counter; mengetik ke Input;
-// j/k/Atas/Bawah ke List; +/- ke Progress (fokus List); key counter
-// hanya mengubah Signal (redraw murni dari Tracker).
+// M4 demo on top of the vtui App facade: the scene is built from
+// DemoState, keys are handled by on_key, and the count signal triggers
+// redraws via dirty_check. Routing: Tab cycles Input->List->Counter
+// focus; typing goes to Input; j/k/Up/Down to List; +/- to Progress
+// (List focus); counter keys only mutate the Signal (redraw purely
+// from the Tracker).
 import term.ui as tui
 import vtui
 
@@ -30,9 +31,9 @@ fn build_tree(st &DemoState) vtui.Node {
 	}, indigo, [
 		vtui.text_node('v-tui - demo App facade 你好'),
 	])
-	input_title := if st.focus == 0 { 'Input *aktif*:' } else { 'Input:' }
-	list_title := if st.focus == 1 { 'List *aktif*:' } else { 'List:' }
-	counter_title := if st.focus == 2 { 'Counter *aktif*:' } else { 'Counter:' }
+	input_title := if st.focus == 0 { 'Input *active*:' } else { 'Input:' }
+	list_title := if st.focus == 1 { 'List *active*:' } else { 'List:' }
+	counter_title := if st.focus == 2 { 'Counter *active*:' } else { 'Counter:' }
 	left := vtui.container_node(vtui.Layout{
 		direction: .column
 		width:     34
@@ -45,7 +46,7 @@ fn build_tree(st &DemoState) vtui.Node {
 		}, slate, [
 			vtui.text_node(input_title),
 			vtui.input_node(st.input),
-			vtui.text_node('(ketik teks di sini)'),
+			vtui.text_node('(type text here)'),
 		]),
 		vtui.box(vtui.Layout{
 			direction: .column
@@ -67,9 +68,9 @@ fn build_tree(st &DemoState) vtui.Node {
 			height:    6
 			padding:   1
 		}, slate, [
-			vtui.text_node('Progress (+/- saat fokus List):'),
+			vtui.text_node('Progress (+/- when List is focused):'),
 			vtui.progress_bar(20, st.progress),
-			vtui.text_node('nilai: ${percent}%'),
+			vtui.text_node('value: ${percent}%'),
 		]),
 		vtui.box(vtui.Layout{
 			direction: .column
@@ -78,7 +79,7 @@ fn build_tree(st &DemoState) vtui.Node {
 		}, blue, [
 			vtui.text_node(counter_title),
 			vtui.text_node('count = ${st.count.get()}'),
-			vtui.text_node('(Atas/Bawah atau +/-)'),
+			vtui.text_node('(Up/Down or +/-)'),
 		]),
 	])
 	body := vtui.container_node(vtui.Layout{
@@ -87,9 +88,9 @@ fn build_tree(st &DemoState) vtui.Node {
 		padding:   1
 	}, [left, right])
 	footer_text := match st.focus {
-		0 { 'Fokus Input: ketik teks, Tab pindah fokus' }
-		1 { 'Fokus List: j/k navigasi, +/- progress' }
-		else { 'Fokus Counter: Atas/Bawah atau +/-' }
+		0 { 'Input focused: type text, Tab switches focus' }
+		1 { 'List focused: j/k navigate, +/- progress' }
+		else { 'Counter focused: Up/Down or +/-' }
 	}
 	footer := vtui.box(vtui.Layout{
 		direction: .row
@@ -148,8 +149,8 @@ fn demo_key(mut st &DemoState, e &tui.Event) bool {
 			}
 		}
 		else {
-			// Counter: kembalikan false — redraw dipicu dirty_check->watch,
-			// bukan flag dirty dari on_key.
+			// Counter: return false — the redraw is triggered by
+			// dirty_check->watch, not by on_key's dirty flag.
 			if e.code == .up || e.code == .plus {
 				st.count.set(st.count.get() + 1)
 			} else if e.code == .down || e.code == .minus {

@@ -2,7 +2,7 @@ module vtui
 
 import term.ui as tui
 
-// box adalah widget container dengan latar berwarna (paint_bg aktif).
+// box is a container widget with a painted background (paint_bg on).
 pub fn box(layout Layout, bg tui.Color, children []Node) Node {
 	mut n := container_node(layout, children)
 	n.bg = bg
@@ -10,15 +10,15 @@ pub fn box(layout Layout, bg tui.Color, children []Node) Node {
 	return n
 }
 
-// text_label adalah widget teks dengan warna fg tertentu.
+// text_label is a text widget with a specific fg color.
 pub fn text_label(text string, fg tui.Color) Node {
 	mut n := text_node(text)
 	n.fg = fg
 	return n
 }
 
-// progress_bar membuat bar teks selebar width di dalam kurung siku:
-// '#' terisi sesuai ratio (di-clamp 0..1, pembulatan ke sel terdekat).
+// progress_bar builds a text bar of width `width` inside brackets:
+// '#' filled according to ratio (clamped to 0..1, rounded to nearest cell).
 pub fn progress_bar(width int, ratio f64) Node {
 	w := if width < 0 { 0 } else { width }
 	mut r := ratio
@@ -35,14 +35,14 @@ pub fn progress_bar(width int, ratio f64) Node {
 	return text_node('[' + '#'.repeat(filled) + '-'.repeat(w - filled) + ']')
 }
 
-// ListState adalah state widget List: item dan indeks terpilih.
+// ListState is the List widget's state: items and the selected index.
 pub struct ListState {
 pub mut:
 	items    []string
 	selected int
 }
 
-// new_list_state membuat ListState dari items; selected di-clamp ke rentang valid.
+// new_list_state creates a ListState from items; selected starts at 0.
 pub fn new_list_state(items []string) ListState {
 	return ListState{
 		items:    items
@@ -50,8 +50,8 @@ pub fn new_list_state(items []string) ListState {
 	}
 }
 
-// handle_key menggerakkan seleksi dengan ↑/k dan ↓/j (di-clamp, tanpa wrap).
-// Mengembalikan true bila seleksi berubah.
+// handle_key moves the selection with Up/k and Down/j (clamped, no wrap).
+// It returns true when the selection changed.
 pub fn (mut s ListState) handle_key(code tui.KeyCode) bool {
 	if s.items.len == 0 {
 		return false
@@ -79,8 +79,8 @@ pub fn (mut s ListState) handle_key(code tui.KeyCode) bool {
 	return changed
 }
 
-// list_node membangun Node column berisi satu baris per item; baris terpilih
-// ditandai '> ' dengan latar indigo.
+// list_node builds a column Node with one row per item; the selected row
+// is marked with '> ' on an indigo background.
 pub fn list_node(items []string, selected int, width int) Node {
 	mut rows := []Node{}
 	for i, item in items {
@@ -103,18 +103,18 @@ pub fn list_node(items []string, selected int, width int) Node {
 	}, rows)
 }
 
-// InputState adalah state widget Input satu baris: teks dan posisi kursor
-// (indeks rune, 0..len).
+// InputState is the single-line Input widget's state: text and cursor
+// position (rune index, 0..len).
 pub struct InputState {
 pub mut:
 	text   string
 	cursor int
 }
 
-// handle_key menerapkan satu event key: backspace/delete menghapus,
-// left/right/home/end menggerakkan kursor, enter dikonsumsi tanpa berubah,
-// teks (utf8/ascii dari event) disisipkan pada kursor.
-// Mengembalikan true bila state berubah atau enter ditekan.
+// handle_key applies one key event: backspace/delete erase,
+// left/right/home/end move the cursor, enter is consumed unchanged,
+// and text (utf8/ascii from the event) is inserted at the cursor.
+// It returns true when the state changed or enter was pressed.
 pub fn (mut s InputState) handle_key(code tui.KeyCode, input string) bool {
 	runes := s.text.runes()
 	if s.cursor < 0 {
@@ -209,8 +209,8 @@ pub fn (mut s InputState) handle_key(code tui.KeyCode, input string) bool {
 	}
 }
 
-// input_node membangun Node teks yang menampilkan isi input dengan kursor
-// '_' disisipkan pada posisi kursor.
+// input_node builds a text Node showing the input contents with the
+// cursor '_' inserted at the cursor position.
 pub fn input_node(state &InputState) Node {
 	runes := state.text.runes()
 	mut cursor := state.cursor
@@ -233,8 +233,8 @@ pub fn input_node(state &InputState) Node {
 	return text_node(display.string())
 }
 
-// paint_node menggambar node dan turunannya ke buffer; bg teks mewarisi
-// bg efektif terdekat di atasnya (dari paint_bg).
+// paint_node draws a node and its descendants into the buffer; text
+// backgrounds inherit the nearest effective bg above them (from paint_bg).
 pub fn paint_node(mut b CellBuffer, node &Node, inherited tui.Color) {
 	effective := if node.paint_bg { node.bg } else { inherited }
 	if node.paint_bg {

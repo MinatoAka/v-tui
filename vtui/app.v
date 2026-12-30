@@ -2,21 +2,21 @@ module vtui
 
 import term.ui as tui
 
-// SceneFn membangun pohon Node untuk satu frame.
+// SceneFn builds the Node tree for one frame.
 pub type SceneFn = fn () Node
 
-// KeyFn menangani satu key event. Mengembalikan true bila event ditangani
-// dan frame perlu digambar ulang (App menandai kotor); false berarti
-// serahkan ke perilaku default (Esc, dan q bila exit_on_q).
+// KeyFn handles one key event. It returns true when the event was
+// handled and the frame needs a redraw (App marks itself dirty); false
+// defers to the default behavior (Esc, and q when exit_on_q is set).
 pub type KeyFn = fn (&tui.Event) bool
 
-// DirtyFn memeriksa kondisi eksternal (mis. Tracker-based Signal) dan
-// mengembalikan true bila frame perlu digambar ulang. Dipanggil sekali
-// per frame dari frame callback.
+// DirtyFn checks external conditions (e.g. a Tracker-based Signal) and
+// returns true when the frame needs a redraw. Called once per frame
+// from the frame callback.
 pub type DirtyFn = fn () bool
 
-// App adalah runtime aplikasi v-tui: event loop term.ui, layout pohon
-// scene, paint ke CellBuffer, gambar hanya sel yang berubah.
+// App is the v-tui application runtime: the term.ui event loop, scene
+// tree layout, painting into a CellBuffer, and drawing only changed cells.
 pub struct App {
 mut:
 	tui_ctx &tui.Context = unsafe { nil }
@@ -30,14 +30,20 @@ pub mut:
 	dirty       bool   = true
 }
 
-// new_app membuat App dengan scene builder.
+// new_app creates an App with the given scene builder.
+//
+// V closures capture variables by copy, so callbacks should capture a
+// pointer to your state struct (`fn [st]`, `fn [mut st]`) — a copied
+// pointer still aliases the same pointee, keeping mutations visible
+// across callbacks. Capturing a Signal value directly would snapshot
+// a stale copy.
 pub fn new_app(scene SceneFn) &App {
 	return &App{
 		scene: scene
 	}
 }
 
-// mark_dirty menandai frame berikutnya wajib digambar ulang.
+// mark_dirty flags the next frame for a redraw.
 pub fn (mut a App) mark_dirty() {
 	a.dirty = true
 }
@@ -52,9 +58,9 @@ fn (a &App) call_on_key(e &tui.Event) bool {
 	return cb(e)
 }
 
-// check_dirty mengembalikan true bila flag dirty terpasang atau
-// dirty_check melaporkan perubahan. dirty_check hanya dipanggil bila
-// flag bersih (short-circuit), sehingga versi sinyal tidak terkorupsi.
+// check_dirty returns true when the dirty flag is set or dirty_check
+// reports a change. dirty_check is only called when the flag is clear
+// (short-circuit), so signal versions are never consumed spuriously.
 pub fn (mut a App) check_dirty() bool {
 	if a.dirty {
 		return true
@@ -112,7 +118,7 @@ fn app_frame(x voidptr) {
 	a.tui_ctx.flush()
 }
 
-// run memulai event loop (blocking sampai Esc/q atau on_key keluar sendiri).
+// run starts the event loop (blocks until Esc/q or on_key exits itself).
 pub fn (mut a App) run() ! {
 	a.tui_ctx = tui.init(
 		user_data:    a

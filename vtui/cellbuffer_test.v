@@ -121,7 +121,8 @@ fn test_set_text_wide_rune_takes_two_cells() {
 fn test_set_text_wide_at_right_edge_clipped_whole() {
 	mut b := new_cell_buffer(3, 1)
 	b.set_text(2, 0, 'あa', white, black)
-	// wide tidak muat di kolom terakhir: dibuang utuh, 'a' ter-clip juga.
+	// a wide rune that does not fit in the last column is dropped whole;
+	// the following 'a' is clipped too.
 	assert b.get_cell(2, 0) == blank_cell()
 }
 

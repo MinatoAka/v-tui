@@ -1,7 +1,7 @@
-// Contoh counter v-tui dengan App facade: Signal[int] + Tracker.
-// +/- atau Atas/Bawah mengubah nilai; q/Esc keluar (default App).
-// Jalankan: v -o counter examples/counter && ./examples/counter/counter
-// (di mesin proot tambahkan -cc clang -d use_bundled_libgc)
+// v-tui counter example with the App facade: Signal[int] + Tracker.
+// +/- or Up/Down changes the value; q/Esc quits (App default).
+// Run: v -o counter examples/counter && ./examples/counter/counter
+// (on proot machines add -cc clang -d use_bundled_libgc)
 import term.ui as tui
 import vtui
 
@@ -29,8 +29,8 @@ fn build_scene(st &CounterState) vtui.Node {
 			vtui.container_node(vtui.Layout{ direction: .column }, [
 				vtui.text_node('Counter (Signal + Tracker)'),
 				vtui.text_node('count = ${st.count.get()}'),
-				vtui.text_node('+/- atau Atas/Bawah mengubah'),
-				vtui.text_node('q atau Esc untuk keluar'),
+				vtui.text_node('+/- or Up/Down to change'),
+				vtui.text_node('q or Esc to quit'),
 			]),
 		]),
 	])
@@ -42,7 +42,7 @@ fn counter_key(mut st &CounterState, e &tui.Event) bool {
 	} else if e.code == .down || e.code == .minus {
 		st.count.set(st.count.get() - 1)
 	}
-	// false: redraw murni dari dirty_check; q/Esc memakai default App.
+	// false: redraw purely from dirty_check; q/Esc use the App default.
 	return false
 }
 

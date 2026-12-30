@@ -1,6 +1,6 @@
-// Contoh hello-world v-tui: teks statis lewat CellBuffer + diff renderer.
-// Jalankan: v -o hello examples/hello && ./examples/hello/hello
-// (di mesin proot tambahkan -cc clang -d use_bundled_libgc)
+// v-tui hello-world example: static text via CellBuffer + diff renderer.
+// Run: v -o hello examples/hello && ./examples/hello/hello
+// (on proot machines add -cc clang -d use_bundled_libgc)
 import term.ui as tui
 import vtui
 
@@ -35,9 +35,9 @@ fn frame(mut app App) {
 		fg: fg
 		bg: bg
 	})
-	b.set_text(rx + 3, 6, 'Halo dari v-tui!', fg, bg)
-	b.set_text(rx + 3, 8, 'Contoh examples/hello', fg, bg)
-	b.set_text(rx + 3, 10, 'Tekan q atau Esc untuk keluar', fg, bg)
+	b.set_text(rx + 3, 6, 'Hello from v-tui!', fg, bg)
+	b.set_text(rx + 3, 8, 'Example examples/hello', fg, bg)
+	b.set_text(rx + 3, 10, 'Press q or Esc to quit', fg, bg)
 	vtui.draw_changes(mut app.tui, vtui.diff_cells(app.prev, b))
 	app.prev = b
 	app.tui.set_cursor_position(0, 0)

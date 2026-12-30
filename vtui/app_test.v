@@ -23,7 +23,7 @@ fn test_check_dirty_uses_dirty_check_once_per_change() {
 	mut a := new_app(fn () Node { return text_node('x') })
 	a.dirty = false
 	a.dirty_check = fn [mut t, s] () bool { return watch(mut t, 'n', s) }
-	// watch pertama selalu true
+	// the first watch always returns true
 	assert a.check_dirty()
 	assert !a.check_dirty()
 	s.set(1)
@@ -36,11 +36,11 @@ fn test_check_dirty_flag_short_circuits_callback() {
 	mut s := &sv
 	mut t := new_tracker()
 	mut a := new_app(fn () Node { return text_node('x') })
-	// dirty masih true (default): callback tidak boleh dipanggil dulu
+	// dirty is still true (default): the callback must not be called yet
 	a.dirty_check = fn [mut t, s] () bool { return watch(mut t, 'n', s) }
 	assert a.check_dirty()
 	a.dirty = false
-	// versi belum terkorupsi short-circuit: watch pertama tetap true
+	// the version was not consumed by the short-circuit: first watch still true
 	assert a.check_dirty()
 	assert !a.check_dirty()
 }

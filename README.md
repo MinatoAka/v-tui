@@ -1,105 +1,63 @@
 # v-tui
 
-Framework TUI untuk [V](https://vlang.org) — renderer sel modern
-(layout flexbox-lite + state reaktif ringan) di atas primitif `term.ui`
-stdlib. Beda aliran dari MVU-nya termkit/bobatea komunitas: v-tui
-deklaratif-reaktif. Lisensi MIT. Status: **0.3.0-dev** di `main` (0.2.0
-adalah rilis terbaru) — renderer, layout, widget, reaktif minimal, dan
-App facade sudah jalan; API belum stabil (pre-1.0).
+[![CI](https://github.com/MinatoAka/v-tui/actions/workflows/ci.yml/badge.svg)](https://github.com/MinatoAka/v-tui/actions/workflows/ci.yml)
+[![License: MIT](https://img.shields.io/github/license/MinatoAka/v-tui)](LICENSE)
+[![Version](https://img.shields.io/github/v/release/MinatoAka/v-tui)](https://github.com/MinatoAka/v-tui/releases)
+[![Language: V](https://img.shields.io/badge/language-V-5d87bf)](https://vlang.org)
+![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Termux-lightgrey)
+[![Support via Saweria](https://img.shields.io/badge/Support-Saweria-orange)](https://saweria.co/AKaAturDompet)
 
-## Status milestone
+A declarative-reactive TUI framework for [V](https://vlang.org), built
+on the stdlib `term.ui` primitives: cell-buffer diff renderer,
+flex-lite layout, Box/Text/Input/List/Progress widgets, `Signal`
+reactivity, and an App facade (`new_app` + hooks + `run()`).
 
-- [x] **M0 — Scaffold**: repo + LICENSE MIT + README + `v.mod`; `v version`
-  jalan di Termux; hello-world TUI menampilkan teks statis.
-- [x] **M1 — Renderer**: CellBuffer + diff renderer (`vtui/cellbuffer.v`,
-  test unit murni di `vtui/cellbuffer_test.v`).
-- [x] **M2 — Layout**: flex-lite row/column/grow/padding/margin/justify/align
-  (`vtui/layout.v` + test unit); contoh nested box di `main.v`.
-- [x] **M3 — Widget dasar**: Box/Text(label)/Input/List/Progress + key
-  handling (`vtui/widgets.v` + test); demo interaktif di `main.v`.
-- [x] **M4 — Reaktif**: `Signal[T]` + `Tracker` (render-on-dirty);
-  contoh counter interaktif di `main.v` (`vtui/reactive.v` + test).
-- [x] **M5 — Pola rilis**: CHANGELOG + `examples/` + README jujur soal
-  status + tag `v0.1.0` + GitHub release terbit lewat alur deployer.
+MIT licensed. **Status: 0.3.0-dev** (0.2.0 is the latest release;
+blueprint milestones M0–M5 complete). The API is **not stable yet** —
+v-tui sits on pre-1.0 V, and layout is still flex-lite (uniform
+padding/margin, no gap/wrap). Current focus: Unix/Termux.
 
-Arsitektur berlapis: L0 primitif `term.ui` → L1 CellBuffer+diff →
-L2 layout flex-lite → L3 Signal reaktif minimal → L4 widget MVP.
-Seluruh panggilan gambar L0 terisolasi di `draw_changes`
-(`vtui/cellbuffer.v`); lifecycle loop ada di `vtui/app.v`.
+## Quick start
 
-## Prasyarat (Termux/arm64)
-
-Tidak ada paket `v` yang layak di Termux; build dari source:
+Build V from source first (no usable `v` package on Termux; see
+[vlang.org/install](https://vlang.org/install)), then:
 
 ```bash
-pkg install clang libexecinfo libgc libgc-static tcc make git
-git clone --depth=1 https://github.com/vlang/v /root/v-src
-cd /root/v-src && make        # VJOBS=1 bila RAM mepet
-./v symlink
-v version
+v run .                                     # interactive demo
+v -o hello examples/hello && ./hello        # static-text example
+v -o counter examples/counter && ./counter  # Signal + Tracker example
+v test ./vtui
 ```
 
-Di mesin proot-root, `pkg` menolak root — padanannya
-`apt-get install -y tcc libgc-dev git` (clang/make/libc sudah ada).
-Di lingkungan itu V hasil build tidak membawa `libgc.a` bundled,
-jadi build hello-world butuh flag eksplisit:
+On proot-root machines `pkg` refuses to run as root (use
+`apt-get install -y tcc libgc-dev git` instead), and builds need
+explicit flags because the locally built V has no bundled `libgc.a`:
 
 ```bash
-v -cc clang -d use_bundled_libgc -o hello .
+v -cc clang -d use_bundled_libgc test ./vtui
+v -cc clang -d use_bundled_libgc -o v_tui .
 ```
 
-## Menjalankan
+Exit with `q` or `Esc` depending on the example (Tab cycles focus in
+the main demo).
 
-Demo interaktif utama di root repo (Input/List/Progress/Counter):
+## Documentation
+
+API details live in the doc comments — generate them with:
 
 ```bash
-cd /root/v-tui
-v run .        # atau build: v -o v_tui . && ./v_tui
+v doc ./vtui
 ```
 
-Contoh terpisah di `examples/`:
+Start with `App` (`vtui/app.v`), then `CellBuffer`/`diff_cells`
+(`vtui/cellbuffer.v`), `Node`/`Layout` (`vtui/layout.v`), the widgets
+(`vtui/widgets.v`), and `Signal`/`Tracker` (`vtui/reactive.v`).
+Runnable usage: `examples/hello` (raw buffer) and `examples/counter`
+(App facade). Changes are recorded in [CHANGELOG.md](CHANGELOG.md).
 
-```bash
-v -o hello examples/hello && ./hello          # teks statis via buffer
-v -o counter examples/counter && ./counter    # Signal + Tracker
-```
+## Architecture
 
-Di mesin proot tambahkan flag `-cc clang -d use_bundled_libgc`
-(lihat bagian Prasyarat). Keluar dengan `q` atau `Esc` tergantung
-contoh.
-
-## App facade
-
-Loop aplikasi (layout → paint → diff → flush, resize = repaint penuh)
-tinggal di library. Sediakan scene builder, lalu opsional hook:
-
-```v
-mut st := &MyState{count: vtui.signal(0), tracker: vtui.new_tracker()}
-mut app := vtui.new_app(fn [st] () vtui.Node { return build_scene(st) })
-app.on_key = fn [mut st] (e &tui.Event) bool {
-	// true = tertangani + minta redraw; false = default App (Esc/q keluar)
-	return my_key_handler(mut st, e)
-}
-app.dirty_check = fn [st] () bool {
-	return vtui.watch(mut st.tracker, 'count', &st.count)
-}
-app.run()!
-```
-
-Catatan V: closure menangkap nilai by-copy — tangkap **pointer** state
-(`&MyState`) di daftar capture (`fn [st]`, `fn [mut st]`) agar mutasi
-terlihat lintas callback. Lihat `examples/counter`.
-
-## Status kejujuran
-
-Proyek muda di atas V **pre-1.0**: API `term.ui` dan API v-tui sendiri
-bisa berubah antar-versi; layout masih flex-lite (padding/margin
-seragam, tanpa gap/wrap/absolute). Rune double-width (CJK/emoji) sudah
-ditangani renderer; combining marks dilewati. Fokus saat ini
-Unix/Termux.
-
-## Test
-
-```bash
-v test ./vtui    # di mesin proot: v -cc clang -d use_bundled_libgc test ./vtui
-```
+L0 `term.ui` primitives (all drawing calls isolated in
+`draw_changes`) → L1 CellBuffer + diff renderer → L2 flex-lite layout
+→ L3 reactive Signal → L4 widgets, driven by the App facade loop
+(layout → paint → diff → flush; resize = full repaint).

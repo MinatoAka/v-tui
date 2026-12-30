@@ -2,21 +2,21 @@ module vtui
 
 import term.ui as tui
 
-// Direction adalah arah sumbu utama node container.
+// Direction is a container node's main-axis direction.
 pub enum Direction {
 	column
 	row
 }
 
-// Justify adalah penempatan anak sepanjang sumbu utama saat ada ruang sisa
-// yang tidak diambil grow.
+// Justify placement of children along the main axis when leftover space
+// is not consumed by grow.
 pub enum Justify {
 	start
 	center
 	end
 }
 
-// Align adalah penempatan/ukuran anak sepanjang sumbu silang.
+// Align is the placement/sizing of children along the cross axis.
 pub enum Align {
 	start
 	center
@@ -24,8 +24,8 @@ pub enum Align {
 	stretch
 }
 
-// Layout adalah properti tata letak satu node.
-// width/height eksplisit bila >= 0; -1 berarti auto (ukuran intrinsik).
+// Layout holds one node's layout properties.
+// width/height are explicit when >= 0; -1 means auto (intrinsic size).
 pub struct Layout {
 pub mut:
 	direction Direction = .column
@@ -38,9 +38,9 @@ pub mut:
 	align     Align   = .start
 }
 
-// Node adalah simpul pohon layout: container (punya children) atau leaf
-// (ukuran intrinsik). x/y/w/h adalah rect hasil layout (absolut).
-// text/bg/paint_bg adalah payload lukis sederhana untuk contoh & widget awal.
+// Node is a layout-tree node: a container (has children) or a leaf
+// (intrinsic size). x/y/w/h is the laid-out rect (absolute).
+// text/bg/paint_bg are a simple paint payload for examples & early widgets.
 pub struct Node {
 pub mut:
 	layout           Layout
@@ -57,7 +57,7 @@ pub mut:
 	paint_bg         bool
 }
 
-// leaf_node membuat node daun berukuran intrinsik width×height.
+// leaf_node creates a leaf node with intrinsic size width×height.
 pub fn leaf_node(width int, height int) Node {
 	return Node{
 		intrinsic_width:  width
@@ -65,8 +65,8 @@ pub fn leaf_node(width int, height int) Node {
 	}
 }
 
-// text_node membuat node daun berisi teks satu baris; lebar intrinsiknya
-// adalah jumlah lebar kolom rune teks (CJK/emoji = 2).
+// text_node creates a leaf node holding one line of text; its intrinsic
+// width is the sum of the runes' column widths (CJK/emoji = 2).
 pub fn text_node(text string) Node {
 	mut w := 0
 	for r in text.runes() {
@@ -79,7 +79,7 @@ pub fn text_node(text string) Node {
 	}
 }
 
-// container_node membuat node container dengan layout dan children.
+// container_node creates a container node with the given layout and children.
 pub fn container_node(layout Layout, children []Node) Node {
 	return Node{
 		layout:   layout
@@ -91,8 +91,9 @@ fn clamp_nonneg(v int) int {
 	return if v < 0 { 0 } else { v }
 }
 
-// natural_size mengukur ukuran alami node: daun dari intrinsik, container
-// dari jumlah/maks anak (+ padding); ukuran eksplisit menimpa hasil ukur.
+// natural_size measures a node's natural size: leaves from their
+// intrinsic size, containers from the sum/max of children (+ padding);
+// explicit sizes override the measured result.
 pub fn natural_size(node &Node) (int, int) {
 	mut w := node.intrinsic_width
 	mut h := node.intrinsic_height
@@ -133,7 +134,7 @@ pub fn natural_size(node &Node) (int, int) {
 	return w, h
 }
 
-// layout_root menata pohon mulai root pada rect (0, 0, width, height).
+// layout_root lays out the tree with the root at rect (0, 0, width, height).
 pub fn layout_root(mut root Node, width int, height int) {
 	layout_node(mut root, 0, 0, width, height)
 }
@@ -155,7 +156,7 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 	content_main := if is_row { content_w } else { content_h }
 	content_cross := if is_row { content_h } else { content_w }
 
-	// Ukuran alami semua anak.
+	// Natural size of every child.
 	mut naturals_w := []int{}
 	mut naturals_h := []int{}
 	for child in node.children {
@@ -164,7 +165,7 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 		naturals_h << ch
 	}
 
-	// Distribusi ruang sisa sumbu utama: grow dulu, lalu justify.
+	// Distribute leftover main-axis space: grow first, then justify.
 	mut total_grow := 0
 	mut used_main := 0
 	for i, child in node.children {
@@ -207,7 +208,7 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 		}
 	}
 
-	// Tempatkan anak satu per satu, lalu tata rekursif.
+	// Place children one by one, then recurse into each.
 	mut cursor := justify_offset
 	for i in 0 .. node.children.len {
 		child := node.children[i]

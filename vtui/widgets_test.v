@@ -41,7 +41,7 @@ fn test_list_handle_key_moves_and_clamps() {
 	assert s.selected == 1
 	assert s.handle_key(.j)
 	assert s.selected == 2
-	// mentok bawah: tidak berubah
+	// at the bottom end: no change
 	assert !s.handle_key(.down)
 	assert s.selected == 2
 	assert s.handle_key(.up)
@@ -50,7 +50,7 @@ fn test_list_handle_key_moves_and_clamps() {
 	assert s.selected == 0
 	assert !s.handle_key(.up)
 	assert s.selected == 0
-	// key lain diabaikan
+	// other keys are ignored
 	assert !s.handle_key(.a)
 	assert s.selected == 0
 }

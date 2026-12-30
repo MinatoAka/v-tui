@@ -2,9 +2,9 @@ module vtui
 
 import term.ui as tui
 
-// Cell adalah satu sel layar: rune yang digambar beserta warnanya.
-// cont=true menandai sel lanjutan kedua dari rune double-width (CJK/emoji);
-// sel cont tidak digambar sebagai glyph tersendiri oleh renderer.
+// Cell is one screen cell: the rune drawn there, plus its colors.
+// cont=true marks the second (continuation) cell of a double-width rune
+// (CJK/emoji); continuation cells are not drawn as glyphs of their own.
 pub struct Cell {
 pub mut:
 	ch   rune      = ` `
@@ -14,12 +14,12 @@ pub mut:
 	cont bool
 }
 
-// blank_cell mengembalikan sel kosong default (spasi, fg putih, bg hitam).
+// blank_cell returns the default blank cell (space, white fg, black bg).
 pub fn blank_cell() Cell {
 	return Cell{}
 }
 
-// CellBuffer adalah buffer sel ukuran tetap (baris-major) untuk satu frame.
+// CellBuffer is a fixed-size, row-major cell buffer holding one frame.
 pub struct CellBuffer {
 pub mut:
 	width  int
@@ -27,8 +27,8 @@ pub mut:
 	cells  []Cell
 }
 
-// new_cell_buffer membuat buffer width×height berisi blank_cell.
-// Dimensi negatif dianggap 0.
+// new_cell_buffer creates a width×height buffer filled with blank_cell.
+// Negative dimensions are treated as 0.
 pub fn new_cell_buffer(width int, height int) CellBuffer {
 	w := if width < 0 { 0 } else { width }
 	h := if height < 0 { 0 } else { height }
@@ -46,7 +46,7 @@ fn (b &CellBuffer) in_bounds(x int, y int) bool {
 	return x >= 0 && x < b.width && y >= 0 && y < b.height
 }
 
-// get_cell mengembalikan sel di (x, y); di luar batas mengembalikan blank_cell.
+// get_cell returns the cell at (x, y); out of bounds returns blank_cell.
 pub fn (b &CellBuffer) get_cell(x int, y int) Cell {
 	if !b.in_bounds(x, y) {
 		return blank_cell()
@@ -54,8 +54,8 @@ pub fn (b &CellBuffer) get_cell(x int, y int) Cell {
 	return b.cells[y * b.width + x]
 }
 
-// rune_width mengembalikan lebar kolom sebuah rune: 2 untuk CJK/emoji
-// (fullwidth), 0 untuk kontrol dan combining marks, 1 lainnya.
+// rune_width returns the column width of a rune: 2 for CJK/emoji
+// (fullwidth), 0 for control and combining marks, 1 otherwise.
 pub fn rune_width(r rune) int {
 	v := int(r)
 	if v == 0 || v < 32 || (v >= 0x7f && v < 0xa0) {
@@ -76,9 +76,9 @@ pub fn rune_width(r rune) int {
 	return 1
 }
 
-// set_cell menulis sel di (x, y); di luar batas adalah no-op (clip).
-// Menimpa separuh pasangan double-width membersihkan separuh lainnya
-// menjadi spasi dengan gaya sel baru.
+// set_cell writes the cell at (x, y); out of bounds is a no-op (clipped).
+// Overwriting half of a double-width pair clears the other half to a
+// space carrying the new cell's style.
 pub fn (mut b CellBuffer) set_cell(x int, y int, cell Cell) {
 	if !b.in_bounds(x, y) {
 		return
@@ -107,9 +107,10 @@ pub fn (mut b CellBuffer) set_cell(x int, y int, cell Cell) {
 	b.cells[idx] = cell
 }
 
-// set_text menulis string mulai (x, y) dengan fg/bg seragam. Rune
-// double-width memakai dua sel (kedua bertanda cont); rune lebar-0
-// dilewati. Ter-clip di tepi kanan/bawah (rune wide di tepi dibuang utuh).
+// set_text writes a string starting at (x, y) with a uniform fg/bg.
+// Double-width runes occupy two cells (the second tagged cont);
+// zero-width runes are skipped. Clipped at the right/bottom edges
+// (a wide rune at the edge is dropped whole).
 pub fn (mut b CellBuffer) set_text(x int, y int, text string, fg tui.Color, bg tui.Color) {
 	mut cx := x
 	for ch in text.runes() {
@@ -143,7 +144,7 @@ pub fn (mut b CellBuffer) set_text(x int, y int, text string, fg tui.Color, bg t
 	}
 }
 
-// fill_rect mengisi persegi (x, y, w, h) dengan cell; ter-clip di batas buffer.
+// fill_rect fills the rectangle (x, y, w, h) with `cell`; clipped to the buffer.
 pub fn (mut b CellBuffer) fill_rect(x int, y int, w int, h int, cell Cell) {
 	for yy in y .. y + h {
 		for xx in x .. x + w {
@@ -152,14 +153,14 @@ pub fn (mut b CellBuffer) fill_rect(x int, y int, w int, h int, cell Cell) {
 	}
 }
 
-// clear mengisi seluruh buffer dengan cell.
+// clear fills the whole buffer with `cell`.
 pub fn (mut b CellBuffer) clear(cell Cell) {
 	for i in 0 .. b.cells.len {
 		b.cells[i] = cell
 	}
 }
 
-// clone mengembalikan salinan buffer (slice sel ikut disalin).
+// clone returns a copy of the buffer (the cell slice is copied too).
 pub fn (b &CellBuffer) clone() CellBuffer {
 	return CellBuffer{
 		width:  b.width
@@ -168,7 +169,7 @@ pub fn (b &CellBuffer) clone() CellBuffer {
 	}
 }
 
-// Change adalah satu sel yang berubah pada posisi (x, y).
+// Change is one changed cell at position (x, y).
 pub struct Change {
 pub:
 	x    int
@@ -176,8 +177,9 @@ pub:
 	cell Cell
 }
 
-// diff_cells menghitung sel yang berubah dari prev ke next, urutan baris-major.
-// Bila ukuran berbeda, semua sel next dilaporkan (repaint penuh).
+// diff_cells computes the cells that changed from prev to next, in
+// row-major order. When the sizes differ, every cell of next is
+// reported (full repaint).
 pub fn diff_cells(prev &CellBuffer, next &CellBuffer) []Change {
 	mut changes := []Change{}
 	if prev.width != next.width || prev.height != next.height {
@@ -204,10 +206,11 @@ pub fn diff_cells(prev &CellBuffer, next &CellBuffer) []Change {
 	return changes
 }
 
-// draw_changes menggambar perubahan ke ctx, mengelompokkan run seb baris
-// yang bersebelahan dan sewarna menjadi satu draw_text.
-// Catatan: term.ui meneruskan koordinat mentah ke CUP (1-based, 0->1),
-// jadi koordinat 0-based buffer harus +1 di sini.
+// draw_changes draws changes to ctx, grouping adjacent same-style runs
+// on a row into a single draw_text.
+// Note: term.ui forwards coordinates raw to CUP (1-based, 0->1), so the
+// buffer's 0-based coordinates must be +1 here. This is the sole L0
+// drawing adapter; all primitive draw calls go through this function.
 pub fn draw_changes(mut ctx &tui.Context, changes []Change) {
 	mut i := 0
 	for i < changes.len {
@@ -217,8 +220,8 @@ pub fn draw_changes(mut ctx &tui.Context, changes []Change) {
 		for j < changes.len && changes[j].y == first.y && changes[j].cell.fg == first.cell.fg
 			&& changes[j].cell.bg == first.cell.bg && changes[j].cell.bold == first.cell.bold
 			&& changes[j].x == first.x + (j - i) {
-			// Sel lanjutan rune wide tidak ikut digambar: glyph wide sudah
-			// menempati dua kolom di terminal.
+			// Wide-rune continuation cells are not drawn: the wide glyph
+			// already occupies two terminal columns.
 			if !changes[j].cell.cont {
 				runes << changes[j].cell.ch
 			}

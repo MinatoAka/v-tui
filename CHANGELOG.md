@@ -1,45 +1,47 @@
 # Changelog
 
-Semua perubahan penting v-tui dicatat di sini. Versi mengikuti milestone
-blueprint. Status: proyek muda di atas V pre-1.0 — API belum stabil dan
-bisa berubah antar-versi.
+All notable changes to v-tui are recorded here. Versions follow the
+blueprint milestones. Status: a young project on top of pre-1.0 V —
+the API is not stable and may change between versions.
 
 ## [Unreleased]
 
-- Renderer: dukungan rune double-width (CJK/emoji) — `rune_width`, sel
-  lanjutan `Cell.cont`, pemeliharaan pasangan saat menimpa, lebar intrinsik
-  teks berbasis kolom. Combining marks dilewati.
-- CI: smoke test runtime demo lewat tmux (capture layar, kirim Tab/+/Esc,
-  pastikan teks berubah) selain unit test dan build.
+- Renderer: double-width rune support (CJK/emoji) — `rune_width`,
+  continuation cells `Cell.cont`, pair maintenance on overwrite, and
+  column-based intrinsic text width. Combining marks are skipped.
+- CI: runtime smoke test of the demo via tmux (screen capture, send
+  Tab/+/Esc, assert the text changes) in addition to unit tests and
+  builds.
 
 ## [0.2.0] - 2026-12-30
 
-- App facade (`vtui/app.v`): `new_app(scene)`, hook `on_key`/`dirty_check`,
-  `run()` — event loop + layout + paint + diff kini di library; demo root
-  dan `examples/counter` memakainya. `paint_node` naik ke `vtui/widgets.v`.
-- CI: workflow GitHub Actions (build V dari source, test `vtui`, build
-  demo + examples) hijau.
+- App facade (`vtui/app.v`): `new_app(scene)`, `on_key`/`dirty_check`
+  hooks, `run()` — the event loop + layout + paint + diff now live in
+  the library; the root demo and `examples/counter` use it.
+  `paint_node` moved up into `vtui/widgets.v`.
+- CI: GitHub Actions workflow (build V from source, test `vtui`, build
+  the demo + examples) green.
 
 ## [0.1.0] - 2026-12-30
 
-Rilis pertama. Tag v0.1.0 dan GitHub release diterbitkan lewat alur
-deployer (repo: MinatoAka/v-tui).
+First release. Tag v0.1.0 and the GitHub release were published via
+the deployer flow (repo: MinatoAka/v-tui).
 
-- **M0 — Scaffold**: LICENSE MIT, README, `v.mod`; toolchain V 0.5.3
-  terverifikasi di Termux (`v version`).
-- **M1 — Renderer**: `vtui.CellBuffer` + diff renderer dengan run-grouping
-  dan repaint penuh saat resize.
-- **M2 — Layout**: flex-lite — row/column, grow, padding, margin, ukuran
-  eksplisit, justify/align.
-- **M3 — Widget**: Box, Text/label, Input (satu baris + kursor),
-  List (navigasi ↑↓/j/k), Progress; state widget murni dengan key handling.
-- **M4 — Reaktif**: `Signal[T]` (get/set/version) + `Tracker`
-  render-on-dirty; contoh counter interaktif.
-- **Contoh**: `examples/hello` (teks statis via buffer) dan
+- **M0 — Scaffold**: MIT LICENSE, README, `v.mod`; V 0.5.3 toolchain
+  verified on Termux (`v version`).
+- **M1 — Renderer**: `vtui.CellBuffer` + diff renderer with
+  run-grouping and full repaint on resize.
+- **M2 — Layout**: flex-lite — row/column, grow, padding, margin,
+  explicit sizes, justify/align.
+- **M3 — Widgets**: Box, Text/label, Input (single line + cursor),
+  List (↑↓/j/k navigation), Progress; pure widget state with key handling.
+- **M4 — Reactive**: `Signal[T]` (get/set/version) + `Tracker`
+  render-on-dirty; interactive counter example.
+- **Examples**: `examples/hello` (static text via buffer) and
   `examples/counter` (Signal + Tracker).
 
-### Catatan perbaikan selama pengembangan
+### Development fix notes
 
-- Koordinat `term.ui` bersifat 1-based (CUP mentah); adapter renderer
-  mengonversi koordinat 0-based buffer dengan `+1` (lihat
+- `term.ui` coordinates are 1-based (raw CUP); the renderer adapter
+  converts the buffer's 0-based coordinates with `+1` (see
   `draw_changes`).

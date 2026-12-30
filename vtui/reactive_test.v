@@ -23,7 +23,7 @@ fn test_signal_update() {
 	assert s.update(fn (v int) int { return v + 1 }) == 2
 	assert s.get() == 2
 	assert s.version() == 1
-	// update yang menghasilkan nilai sama tidak menaikkan version
+	// an update that yields the same value does not bump the version
 	assert s.update(fn (v int) int { return v }) == 2
 	assert s.version() == 1
 }
