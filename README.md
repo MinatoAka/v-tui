@@ -15,7 +15,8 @@ deklaratif-reaktif. Lisensi MIT. Status: **M0 scaffold** (pre-1.0).
   (`vtui/layout.v` + test unit); contoh nested box di `main.v`.
 - [x] **M3 — Widget dasar**: Box/Text(label)/Input/List/Progress + key
   handling (`vtui/widgets.v` + test); demo interaktif di `main.v`.
-- [ ] **M4 — Reaktif**: `Signal[T]` + render-on-dirty.
+- [x] **M4 — Reaktif**: `Signal[T]` + `Tracker` (render-on-dirty);
+  contoh counter interaktif di `main.v` (`vtui/reactive.v` + test).
 - [ ] **M5 — Pola rilis**: CHANGELOG, `examples/`, tag `v0.1.0`.
 
 Arsitektur berlapis: L0 primitif `term.ui` → L1 CellBuffer+diff →

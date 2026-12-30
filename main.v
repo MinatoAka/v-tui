@@ -1,18 +1,25 @@
-// M3 demo: widget Box/Text/Input/List/Progress di atas layout flex-lite.
-// Routing key: Esc keluar; Tab ganti fokus Input<->List; Up/Down selalu ke
-// List; +/- mengatur Progress (saat fokus List); mengetik masuk ke Input
-// (saat fokus Input). j/k menavigasi List saat fokus List.
+// M4 demo: selain widget M3, ada Signal[T] + Tracker. Frame callback hanya
+// me-render ulang bila tracker melihat versi sinyal berubah (atau state
+// widget lain menandai kotor, atau resize); bila bersih, buffer tidak
+// dibangun dan tidak ada output sama sekali.
+// Routing key: Esc keluar; Tab siklus fokus Input->List->Counter;
+// mengetik ke Input (fokus Input); j/k/Atas/Bawah ke List (fokus List,
+// Atas/Bawah selalu); +/- ke Progress (fokus List) atau Counter (fokus
+// Counter); Atas/Bawah ke Counter (fokus Counter).
 import term.ui as tui
 import vtui
 
 struct App {
 mut:
-	tui         &tui.Context = unsafe { nil }
-	prev        vtui.CellBuffer
-	input       vtui.InputState
-	list        vtui.ListState
-	progress    f64  = 0.5
-	focus_input bool = true
+	tui      &tui.Context = unsafe { nil }
+	prev     vtui.CellBuffer
+	tracker  vtui.Tracker
+	count    vtui.Signal[int]
+	input    vtui.InputState
+	list     vtui.ListState
+	progress f64 = 0.5
+	focus    int // 0=input, 1=list, 2=counter
+	dirty    bool = true
 }
 
 const indigo = tui.Color{ r: 63, g: 81, b: 181 }
@@ -28,10 +35,11 @@ fn build_tree(app &App) vtui.Node {
 		padding:   1
 		align:     .center
 	}, indigo, [
-		vtui.text_node('v-tui - M3 widgets'),
+		vtui.text_node('v-tui - M4 reactive'),
 	])
-	input_title := if app.focus_input { 'Input *aktif*:' } else { 'Input:' }
-	list_title := if app.focus_input { 'List:' } else { 'List *aktif*:' }
+	input_title := if app.focus == 0 { 'Input *aktif*:' } else { 'Input:' }
+	list_title := if app.focus == 1 { 'List *aktif*:' } else { 'List:' }
+	counter_title := if app.focus == 2 { 'Counter *aktif*:' } else { 'Counter:' }
 	left := vtui.container_node(vtui.Layout{
 		direction: .column
 		width:     34
@@ -75,12 +83,9 @@ fn build_tree(app &App) vtui.Node {
 			grow:      1
 			padding:   1
 		}, blue, [
-			vtui.text_node('Bantuan key:'),
-			vtui.text_node('Esc        keluar'),
-			vtui.text_node('Tab        ganti fokus'),
-			vtui.text_node('Atas/Bawah pilih item'),
-			vtui.text_node('j/k        navigasi (fokus List)'),
-			vtui.text_node('+/-        progress (fokus List)'),
+			vtui.text_node(counter_title),
+			vtui.text_node('count = ${app.count.get()}'),
+			vtui.text_node('(Atas/Bawah atau +/-)'),
 		]),
 	])
 	body := vtui.container_node(vtui.Layout{
@@ -88,10 +93,10 @@ fn build_tree(app &App) vtui.Node {
 		grow:      1
 		padding:   1
 	}, [left, right])
-	footer_text := if app.focus_input {
-		'Fokus Input: ketik teks, Tab pindah ke List'
-	} else {
-		'Fokus List: j/k + +/- , Tab pindah ke Input'
+	footer_text := match app.focus {
+		0 { 'Fokus Input: ketik teks, Tab pindah fokus' }
+		1 { 'Fokus List: j/k navigasi, +/- progress' }
+		else { 'Fokus Counter: Atas/Bawah atau +/-' }
 	}
 	footer := vtui.box(vtui.Layout{
 		direction: .row
@@ -147,32 +152,53 @@ fn event(e &tui.Event, mut app App) {
 		exit(0)
 	}
 	if e.code == .tab {
-		app.focus_input = !app.focus_input
+		app.focus = (app.focus + 1) % 3
+		app.dirty = true
 		return
 	}
-	if e.code == .up || e.code == .down {
-		app.list.handle_key(e.code)
-		return
-	}
-	if app.focus_input {
-		app.input.handle_key(e.code, e.utf8)
-		return
-	}
-	match e.code {
-		.plus {
-			app.progress += 0.1
-			if app.progress > 1 {
-				app.progress = 1
+	match app.focus {
+		0 {
+			if e.code == .up || e.code == .down {
+				if app.list.handle_key(e.code) {
+					app.dirty = true
+				}
+				return
+			}
+			if app.input.handle_key(e.code, e.utf8) {
+				app.dirty = true
 			}
 		}
-		.minus {
-			app.progress -= 0.1
-			if app.progress < 0 {
-				app.progress = 0
+		1 {
+			match e.code {
+				.plus {
+					app.progress += 0.1
+					if app.progress > 1 {
+						app.progress = 1
+					}
+					app.dirty = true
+				}
+				.minus {
+					app.progress -= 0.1
+					if app.progress < 0 {
+						app.progress = 0
+					}
+					app.dirty = true
+				}
+				else {
+					if app.list.handle_key(e.code) {
+						app.dirty = true
+					}
+				}
 			}
 		}
 		else {
-			app.list.handle_key(e.code)
+			// Fokus Counter: sengaja TIDAK menyetel app.dirty — render ulang
+			// dipicu Tracker yang melihat version sinyal berubah.
+			if e.code == .up || e.code == .plus {
+				app.count.set(app.count.get() + 1)
+			} else if e.code == .down || e.code == .minus {
+				app.count.set(app.count.get() - 1)
+			}
 		}
 	}
 }
@@ -183,13 +209,22 @@ fn frame(mut app App) {
 	if width <= 0 || height <= 0 {
 		return
 	}
+	mut dirty := app.dirty
 	if app.prev.width != width || app.prev.height != height {
 		app.tui.clear()
 		app.prev = vtui.new_cell_buffer(width, height)
+		app.tracker.invalidate_all()
+		dirty = true
 	}
-	next := build_frame(app, width, height)
-	vtui.draw_changes(mut app.tui, vtui.diff_cells(app.prev, next))
-	app.prev = next
+	if vtui.watch(mut app.tracker, 'count', &app.count) {
+		dirty = true
+	}
+	if dirty {
+		next := build_frame(app, width, height)
+		vtui.draw_changes(mut app.tui, vtui.diff_cells(app.prev, next))
+		app.prev = next
+		app.dirty = false
+	}
 	app.tui.set_cursor_position(0, 0)
 	app.tui.flush()
 }
@@ -199,7 +234,9 @@ type FrameFn = fn (voidptr)
 
 fn main() {
 	mut app := &App{
-		list: vtui.new_list_state(['CellBuffer', 'Layout', 'Widget', 'Signal', 'Rilis'])
+		tracker: vtui.new_tracker()
+		count:   vtui.signal(0)
+		list:    vtui.new_list_state(['CellBuffer', 'Layout', 'Widget', 'Signal', 'Rilis'])
 	}
 	app.tui = tui.init(
 		user_data:    app
