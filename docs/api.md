@@ -103,7 +103,7 @@ grapheme; continuation cells carry an empty ch and are not drawn.
 ```v
 pub struct Cell {
 pub mut:
-ch   string     = ' '
+ch   string    = ' '
 fg   tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
 bg   tui.Color
 bold bool
@@ -201,10 +201,35 @@ diff_cells computes the cells that changed from prev to next, in
 row-major order. When the sizes differ, every cell of next is
 reported (full repaint).
 
+### `pub struct DrawRun`
+
+DrawRun is one maximal run of adjacent same-style changed cells on a
+row, ready to be written with a single draw_text. Continuation cells
+of wide graphemes contribute no text (the glyph spans both columns).
+
+```v
+pub struct DrawRun {
+pub:
+x    int
+y    int
+text string
+fg   tui.Color
+bg   tui.Color
+bold bool
+}
+```
+
+### `pub fn plan_runs(changes []Change) []DrawRun`
+
+plan_runs groups changes into draw runs (pure; no terminal involved).
+Runs break on row change, style change, or a gap in x. Runs whose
+text would be empty (only continuation cells) are dropped.
+
 ### `pub fn draw_changes(mut ctx &tui.Context, changes []Change)`
 
-draw_changes draws changes to ctx, grouping adjacent same-style runs
-on a row into a single draw_text.
+draw_changes draws changes to ctx via plan_runs, emitting only the
+style sequences that actually change between consecutive runs
+(full reset + colors only when bold must turn off or at the start).
 Note: term.ui forwards coordinates raw to CUP (1-based, 0->1), so the
 buffer's 0-based coordinates must be +1 here. This is the sole L0
 drawing adapter; all primitive draw calls go through this function.

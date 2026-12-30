@@ -9,7 +9,7 @@ import term.ui as tui
 // grapheme; continuation cells carry an empty ch and are not drawn.
 pub struct Cell {
 pub mut:
-	ch   string     = ' '
+	ch   string    = ' '
 	fg   tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
 	bg   tui.Color
 	bold bool
@@ -297,34 +297,93 @@ pub fn diff_cells(prev &CellBuffer, next &CellBuffer) []Change {
 	return changes
 }
 
-// draw_changes draws changes to ctx, grouping adjacent same-style runs
-// on a row into a single draw_text.
-// Note: term.ui forwards coordinates raw to CUP (1-based, 0->1), so the
-// buffer's 0-based coordinates must be +1 here. This is the sole L0
-// drawing adapter; all primitive draw calls go through this function.
-pub fn draw_changes(mut ctx &tui.Context, changes []Change) {
+// DrawRun is one maximal run of adjacent same-style changed cells on a
+// row, ready to be written with a single draw_text. Continuation cells
+// of wide graphemes contribute no text (the glyph spans both columns).
+pub struct DrawRun {
+pub:
+	x    int
+	y    int
+	text string
+	fg   tui.Color
+	bg   tui.Color
+	bold bool
+}
+
+// plan_runs groups changes into draw runs (pure; no terminal involved).
+// Runs break on row change, style change, or a gap in x. Runs whose
+// text would be empty (only continuation cells) are dropped.
+pub fn plan_runs(changes []Change) []DrawRun {
+	mut runs := []DrawRun{}
 	mut i := 0
 	for i < changes.len {
 		first := changes[i]
-		mut run_str := ''
+		mut text := ''
 		mut j := i
 		for j < changes.len && changes[j].y == first.y && changes[j].cell.fg == first.cell.fg
 			&& changes[j].cell.bg == first.cell.bg && changes[j].cell.bold == first.cell.bold
 			&& changes[j].x == first.x + (j - i) {
-			// Wide-grapheme continuation cells are not drawn: the wide
-			// glyph already occupies two terminal columns.
 			if !changes[j].cell.cont {
-				run_str += changes[j].cell.ch
+				text += changes[j].cell.ch
 			}
 			j++
 		}
-		ctx.reset()
-		if first.cell.bold {
-			ctx.bold()
+		if text.len > 0 {
+			runs << DrawRun{
+				x:    first.x
+				y:    first.y
+				text: text
+				fg:   first.cell.fg
+				bg:   first.cell.bg
+				bold: first.cell.bold
+			}
 		}
-		ctx.set_color(first.cell.fg)
-		ctx.set_bg_color(first.cell.bg)
-		ctx.draw_text(first.x + 1, first.y + 1, run_str)
 		i = j
+	}
+	return runs
+}
+
+// draw_changes draws changes to ctx via plan_runs, emitting only the
+// style sequences that actually change between consecutive runs
+// (full reset + colors only when bold must turn off or at the start).
+// Note: term.ui forwards coordinates raw to CUP (1-based, 0->1), so the
+// buffer's 0-based coordinates must be +1 here. This is the sole L0
+// drawing adapter; all primitive draw calls go through this function.
+pub fn draw_changes(mut ctx &tui.Context, changes []Change) {
+	runs := plan_runs(changes)
+	mut have_style := false
+	mut cur_fg := tui.Color{}
+	mut cur_bg := tui.Color{}
+	mut cur_bold := false
+	for run in runs {
+		if !have_style || (cur_bold && !run.bold) {
+			ctx.reset()
+			ctx.set_color(run.fg)
+			ctx.set_bg_color(run.bg)
+			if run.bold {
+				ctx.bold()
+			}
+			cur_fg = run.fg
+			cur_bg = run.bg
+			cur_bold = run.bold
+			have_style = true
+		} else {
+			if run.bold && !cur_bold {
+				ctx.bold()
+			}
+			if run.fg != cur_fg {
+				ctx.set_color(run.fg)
+				cur_fg = run.fg
+			}
+			if run.bg != cur_bg {
+				ctx.set_bg_color(run.bg)
+				cur_bg = run.bg
+			}
+			cur_bold = run.bold
+		}
+		ctx.draw_text(run.x + 1, run.y + 1, run.text)
+	}
+	if have_style {
+		ctx.reset()
 	}
 }

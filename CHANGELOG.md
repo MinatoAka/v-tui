@@ -6,7 +6,11 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
-_(nothing yet)_
+- Renderer: `plan_runs` extracts draw-run planning as a pure, tested
+  function, and `draw_changes` now emits only the style sequences
+  that actually change between runs (no per-run reset). The bench
+  pipeline (now including `plan_runs`) is unchanged within noise:
+  ~1.4k fps for 2000 80×24 frames on the loaded dev machine.
 
 ## [0.11.0] - 2026-12-30
 

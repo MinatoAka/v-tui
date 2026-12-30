@@ -173,6 +173,51 @@ fn test_overwrite_continuation_clears_origin() {
 	assert !b.get_cell(0, 0).cont
 }
 
+fn test_plan_runs_groups_by_style_row_and_contiguity() {
+	prev := new_cell_buffer(6, 2)
+	mut next := prev.clone()
+	next.set_text(0, 0, 'ab', white, black)
+	next.set_text(3, 0, 'c', white, indigo)
+	next.set_text(5, 1, 'z', white, black)
+	runs := plan_runs(diff_cells(prev, next))
+	assert runs.len == 3
+	assert runs[0].text == 'ab' && runs[0].x == 0 && runs[0].y == 0
+	assert runs[0].bg == black && !runs[0].bold
+	assert runs[1].text == 'c' && runs[1].x == 3 && runs[1].y == 0
+	assert runs[1].bg == indigo
+	assert runs[2].text == 'z' && runs[2].x == 5 && runs[2].y == 1
+}
+
+fn test_plan_runs_breaks_on_gap_and_bold() {
+	prev := new_cell_buffer(6, 1)
+	mut next := prev.clone()
+	next.set_cell(0, 0, Cell{ ch: 'a' })
+	next.set_cell(2, 0, Cell{
+		ch:   'b'
+		bold: true
+	})
+	runs := plan_runs(diff_cells(prev, next))
+	assert runs.len == 2
+	assert runs[0].text == 'a' && !runs[0].bold
+	assert runs[1].text == 'b' && runs[1].x == 2 && runs[1].bold
+}
+
+fn test_plan_runs_wide_grapheme_text_once() {
+	prev := new_cell_buffer(6, 1)
+	mut next := prev.clone()
+	next.set_text(0, 0, 'あb', white, black)
+	runs := plan_runs(diff_cells(prev, next))
+	assert runs.len == 1
+	assert runs[0].text == 'あb'
+	assert runs[0].x == 0
+}
+
+fn test_plan_runs_empty_for_no_changes() {
+	b := new_cell_buffer(4, 2)
+	assert plan_runs(diff_cells(b, b)).len == 0
+	assert plan_runs([]Change{}).len == 0
+}
+
 fn test_text_node_wide_intrinsic_width() {
 	assert text_node('あa').intrinsic_width == 3
 	assert text_node('héllo').intrinsic_width == 5

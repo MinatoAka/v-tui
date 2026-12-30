@@ -1,5 +1,6 @@
 // Benchmark for the per-frame pipeline (build tree -> layout -> paint
-// -> diff) at 80x24, the same work App performs per redraw.
+// -> diff -> plan_runs) at 80x24, the same work App performs per redraw
+// (minus the actual terminal writes).
 // Run: v -prod -o bench examples/bench && ./bench
 //      (on proot machines add -cc clang -d use_bundled_libgc)
 import term.ui as tui
@@ -25,7 +26,9 @@ fn main() {
 		vtui.layout_root(mut root, 80, 24)
 		mut b := vtui.new_cell_buffer(80, 24)
 		vtui.paint_node(mut b, root, tui.Color{})
-		total_changes += vtui.diff_cells(prev, b).len
+		changes := vtui.diff_cells(prev, b)
+		total_changes += changes.len
+		vtui.plan_runs(changes)
 		prev = b
 	}
 	elapsed_ms := sw.elapsed().milliseconds()
