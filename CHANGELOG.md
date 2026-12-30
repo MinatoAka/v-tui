@@ -6,6 +6,10 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+_(nothing yet)_
+
+## [0.12.0] - 2026-12-30
+
 - Renderer: `plan_runs` extracts draw-run planning as a pure, tested
   function, and `draw_changes` now emits only the style sequences
   that actually change between runs (no per-run reset). The bench
