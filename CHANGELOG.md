@@ -6,7 +6,9 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
-_(nothing yet)_
+- External consumption verified end-to-end: `v install --git` installs
+  this repo as module `v_tui`; consumers import the library as
+  `v_tui.vtui`. Documented in the README.
 
 ## [0.7.0] - 2026-12-30
 

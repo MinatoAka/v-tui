@@ -43,6 +43,22 @@ v -cc clang -d use_bundled_libgc -o v_tui .
 Exit with `q` or `Esc` depending on the example (Tab cycles focus in
 the main demo).
 
+## Using as a dependency
+
+```bash
+v install --git https://github.com/MinatoAka/v-tui
+```
+
+This installs the `v_tui` module; the library itself is its `vtui`
+submodule, imported as:
+
+```v
+import v_tui.vtui
+```
+
+(verified end-to-end from an external project). See
+`examples/counter` for a complete consumer program.
+
 ## Documentation
 
 API details live in the doc comments — generate them with:
