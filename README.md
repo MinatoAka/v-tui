@@ -9,7 +9,8 @@ deklaratif-reaktif. Lisensi MIT. Status: **M0 scaffold** (pre-1.0).
 
 - [x] **M0 — Scaffold**: repo + LICENSE MIT + README + `v.mod`; `v version`
   jalan di Termux; hello-world TUI menampilkan teks statis.
-- [ ] **M1 — Renderer**: CellBuffer + diff renderer.
+- [x] **M1 — Renderer**: CellBuffer + diff renderer (`vtui/cellbuffer.v`,
+  test unit murni di `vtui/cellbuffer_test.v`).
 - [ ] **M2 — Layout**: flex-lite row/column/grow/padding.
 - [ ] **M3 — Widget dasar**: Box/Text/Input/List/Progress + key handling.
 - [ ] **M4 — Reaktif**: `Signal[T]` + render-on-dirty.
@@ -51,5 +52,5 @@ Teks statis tampil di layar; tekan `q` atau `Esc` untuk keluar.
 ## Test
 
 ```bash
-v test .
+v test ./vtui    # di mesin proot: v -cc clang -d use_bundled_libgc test ./vtui
 ```

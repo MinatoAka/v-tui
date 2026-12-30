@@ -1,0 +1,99 @@
+module vtui
+
+import term.ui as tui
+
+const white = tui.Color{ r: 255, g: 255, b: 255 }
+const black = tui.Color{}
+const indigo = tui.Color{ r: 63, g: 81, b: 181 }
+
+fn test_new_buffer_is_blank() {
+	b := new_cell_buffer(4, 3)
+	assert b.width == 4
+	assert b.height == 3
+	assert b.cells.len == 12
+	assert b.get_cell(0, 0) == blank_cell()
+	assert b.get_cell(3, 2).ch == ` `
+}
+
+fn test_new_buffer_negative_dims_clamped() {
+	b := new_cell_buffer(-2, 3)
+	assert b.width == 0
+	assert b.cells.len == 0
+}
+
+fn test_set_and_get_cell() {
+	mut b := new_cell_buffer(4, 3)
+	b.set_cell(1, 2, Cell{
+		ch:   `A`
+		fg:   white
+		bg:   indigo
+		bold: true
+	})
+	c := b.get_cell(1, 2)
+	assert c.ch == `A`
+	assert c.bg == indigo
+	assert c.bold
+}
+
+fn test_set_cell_out_of_bounds_is_noop() {
+	mut b := new_cell_buffer(2, 2)
+	b.set_cell(-1, 0, Cell{ ch: `X` })
+	b.set_cell(2, 0, Cell{ ch: `X` })
+	b.set_cell(0, 2, Cell{ ch: `X` })
+	assert b.cells.len == 4
+	for cell in b.cells {
+		assert cell == blank_cell()
+	}
+	assert b.get_cell(99, 99) == blank_cell()
+}
+
+fn test_set_text_clips_at_right_edge() {
+	mut b := new_cell_buffer(5, 2)
+	b.set_text(3, 0, 'abcd', white, black)
+	assert b.get_cell(3, 0).ch == `a`
+	assert b.get_cell(4, 0).ch == `b`
+	assert b.cells.len == 10
+}
+
+fn test_fill_rect_stays_in_bounds() {
+	mut b := new_cell_buffer(4, 4)
+	b.fill_rect(2, 2, 10, 10, Cell{ ch: `#`, bg: indigo })
+	assert b.get_cell(2, 2).ch == `#`
+	assert b.get_cell(3, 3).ch == `#`
+	assert b.get_cell(1, 2) == blank_cell()
+}
+
+fn test_diff_identical_buffers_is_empty() {
+	b := new_cell_buffer(3, 2)
+	assert diff_cells(b, b).len == 0
+	assert diff_cells(new_cell_buffer(3, 2), new_cell_buffer(3, 2)).len == 0
+}
+
+fn test_diff_reports_only_changed_cells() {
+	prev := new_cell_buffer(4, 3)
+	mut next := prev.clone()
+	next.set_cell(1, 0, Cell{ ch: `A` })
+	next.set_text(0, 2, 'hi', white, indigo)
+	changes := diff_cells(prev, next)
+	assert changes.len == 3
+	assert changes[0].x == 1 && changes[0].y == 0 && changes[0].cell.ch == `A`
+	assert changes[1].x == 0 && changes[1].y == 2 && changes[1].cell.ch == `h`
+	assert changes[2].x == 1 && changes[2].y == 2 && changes[2].cell.ch == `i`
+}
+
+fn test_diff_size_mismatch_repaints_all() {
+	prev := new_cell_buffer(2, 2)
+	next := new_cell_buffer(3, 1)
+	changes := diff_cells(prev, next)
+	assert changes.len == 3
+	assert changes[2].x == 2 && changes[2].y == 0
+}
+
+fn test_clear_fills_all_cells() {
+	mut b := new_cell_buffer(2, 2)
+	b.clear(Cell{ ch: `.`, bg: indigo })
+	for cell in b.cells {
+		assert cell.ch == `.`
+		assert cell.bg == indigo
+	}
+}
