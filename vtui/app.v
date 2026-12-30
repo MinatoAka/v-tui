@@ -10,6 +10,13 @@ pub type SceneFn = fn () Node
 // defers to the default behavior (Esc, and q when exit_on_q is set).
 pub type KeyFn = fn (&tui.Event) bool
 
+// MouseFn handles one mouse event (down/up/drag/move/scroll). It returns
+// true when handled (App marks itself dirty). The event App hands over
+// is a copy whose x/y are normalized to 0-based buffer coordinates
+// (term.ui reports raw 1-based SGR coordinates). Hit-test handlers
+// against `last_root` with hit_test.
+pub type MouseFn = fn (&tui.Event) bool
+
 // DirtyFn checks external conditions (e.g. a Tracker-based Signal) and
 // returns true when the frame needs a redraw. Called once per frame
 // from the frame callback.
@@ -22,12 +29,17 @@ mut:
 	tui_ctx &tui.Context = unsafe { nil }
 	prev    CellBuffer
 pub mut:
-	scene       SceneFn = unsafe { nil }
-	on_key      ?KeyFn
-	dirty_check ?DirtyFn
-	title       string = 'v-tui'
-	exit_on_q   bool   = true
-	dirty       bool   = true
+	scene         SceneFn = unsafe { nil }
+	on_key        ?KeyFn
+	on_mouse      ?MouseFn
+	dirty_check   ?DirtyFn
+	title         string = 'v-tui'
+	exit_on_q     bool   = true
+	mouse_enabled bool
+	dirty         bool = true
+	// last_root is the most recently laid-out scene tree (for hit_test
+	// from mouse handlers); zero Node before the first frame.
+	last_root Node
 }
 
 // new_app creates an App with the given scene builder.
@@ -58,6 +70,11 @@ fn (a &App) call_on_key(e &tui.Event) bool {
 	return cb(e)
 }
 
+fn (a &App) call_on_mouse(e &tui.Event) bool {
+	cb := a.on_mouse or { return false }
+	return cb(e)
+}
+
 // check_dirty returns true when the dirty flag is set or dirty_check
 // reports a change. dirty_check is only called when the flag is clear
 // (short-circuit), so signal versions are never consumed spuriously.
@@ -68,16 +85,38 @@ pub fn (mut a App) check_dirty() bool {
 	return a.call_dirty_check()
 }
 
-fn (mut a App) dispatch_key(e &tui.Event) {
-	if e.typ != .key_down {
+fn (mut a App) dispatch_event(e &tui.Event) {
+	if e.typ == .key_down {
+		if a.call_on_key(e) {
+			a.dirty = true
+			return
+		}
+		if e.code == .escape || (a.exit_on_q && e.code == .q) {
+			exit(0)
+		}
 		return
 	}
-	if a.call_on_key(e) {
-		a.dirty = true
-		return
-	}
-	if e.code == .escape || (a.exit_on_q && e.code == .q) {
-		exit(0)
+	match e.typ {
+		.mouse_down, .mouse_up, .mouse_drag, .mouse_move, .mouse_scroll {
+			// Event fields are immutable; rebuild with 0-based coords.
+			ev := tui.Event{
+				typ:       e.typ
+				x:         if e.x > 0 { e.x - 1 } else { 0 }
+				y:         if e.y > 0 { e.y - 1 } else { 0 }
+				button:    e.button
+				direction: e.direction
+				code:      e.code
+				modifiers: e.modifiers
+				ascii:     e.ascii
+				utf8:      e.utf8
+				width:     e.width
+				height:    e.height
+			}
+			if a.call_on_mouse(&ev) {
+				a.dirty = true
+			}
+		}
+		else {}
 	}
 }
 
@@ -86,7 +125,7 @@ type AppFrameFn = fn (voidptr)
 
 fn app_event(e &tui.Event, x voidptr) {
 	mut a := unsafe { &App(x) }
-	a.dispatch_key(e)
+	a.dispatch_event(e)
 }
 
 fn app_frame(x voidptr) {
@@ -108,6 +147,7 @@ fn app_frame(x voidptr) {
 	if dirty {
 		mut root := a.scene()
 		layout_root(mut root, width, height)
+		a.last_root = root
 		mut b := new_cell_buffer(width, height)
 		paint_node(mut b, root, tui.Color{})
 		draw_changes(mut a.tui_ctx, diff_cells(a.prev, b))
@@ -121,11 +161,12 @@ fn app_frame(x voidptr) {
 // run starts the event loop (blocks until Esc/q or on_key exits itself).
 pub fn (mut a App) run() ! {
 	a.tui_ctx = tui.init(
-		user_data:    a
-		event_fn:     unsafe { AppEventFn(app_event) }
-		frame_fn:     unsafe { AppFrameFn(app_frame) }
-		hide_cursor:  true
-		window_title: a.title
+		user_data:     a
+		event_fn:      unsafe { AppEventFn(app_event) }
+		frame_fn:      unsafe { AppFrameFn(app_frame) }
+		hide_cursor:   true
+		window_title:  a.title
+		mouse_enabled: a.mouse_enabled
 	)
 	a.tui_ctx.run()!
 }

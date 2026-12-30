@@ -164,6 +164,35 @@ fn demo_key(mut st &DemoState, e &tui.Event) bool {
 	}
 }
 
+// demo_mouse: wheel moves the list selection; clicking a list row
+// selects it (rows carry ids 'item:<index>', hit-tested against the
+// App's last laid-out tree). Coordinates arrive normalized to 0-based.
+fn demo_mouse(mut st &DemoState, app &vtui.App, e &tui.Event) bool {
+	if e.typ == .mouse_scroll {
+		if e.direction == .down {
+			st.list.handle_key(.down)
+			return true
+		}
+		if e.direction == .up {
+			st.list.handle_key(.up)
+			return true
+		}
+		return false
+	}
+	if e.typ != .mouse_down {
+		return false
+	}
+	hit := vtui.hit_test(&app.last_root, e.x, e.y) or { return false }
+	if hit.id.len > 5 && hit.id[..5] == 'item:' {
+		idx := hit.id[5..].int()
+		if idx >= 0 && idx < st.list.items.len && idx != st.list.selected {
+			st.list.selected = idx
+			return true
+		}
+	}
+	return false
+}
+
 fn main() {
 	mut st := &DemoState{
 		progress: 0.5
@@ -185,6 +214,8 @@ fn main() {
 	mut app := vtui.new_app(fn [st] () vtui.Node { return build_tree(st) })
 	app.on_key = fn [mut st] (e &tui.Event) bool { return demo_key(mut st, e) }
 	app.dirty_check = fn [st] () bool { return vtui.watch(mut st.tracker, 'count', &st.count) }
+	app.mouse_enabled = true
+	app.on_mouse = fn [mut st, app] (e &tui.Event) bool { return demo_mouse(mut st, app, e) }
 	app.title = 'v-tui demo'
 	app.run()!
 }

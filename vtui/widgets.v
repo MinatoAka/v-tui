@@ -89,6 +89,7 @@ pub fn list_node(items []string, selected int, width int) Node {
 			prefix = '> '
 		}
 		mut row := text_node(prefix + item)
+		row.id = 'item:${i}'
 		if i == selected {
 			row.bg = tui.Color{ r: 63, g: 81, b: 181 }
 			row.paint_bg = true
@@ -144,6 +145,7 @@ pub fn list_node_window(items []string, selected int, width int, height int) Nod
 			prefix = '> '
 		}
 		mut row := text_node(prefix + items[i])
+		row.id = 'item:${i}'
 		if i == selected {
 			row.bg = tui.Color{ r: 63, g: 81, b: 181 }
 			row.paint_bg = true

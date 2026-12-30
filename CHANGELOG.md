@@ -6,7 +6,12 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
-_(nothing yet)_
+- Mouse support in the App facade: opt-in `mouse_enabled`, `on_mouse`
+  hook with coordinates normalized to 0-based, `App.last_root`, and
+  `hit_test` for picking nodes (List rows carry `item:<index>` ids;
+  the demo selects rows on click and on wheel scroll).
+- Bench: `examples/bench` measures the frame pipeline (build → layout
+  → paint → diff) — ~17k frames/sec on the development machine.
 
 ## [0.4.0] - 2026-12-30
 

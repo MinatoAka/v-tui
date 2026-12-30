@@ -1,11 +1,52 @@
 module vtui
 
+import term.ui as tui
+
 fn test_new_app_defaults() {
 	mut a := new_app(fn () Node { return text_node('halo') })
 	assert a.title == 'v-tui'
 	assert a.exit_on_q
 	assert a.dirty
 	assert a.scene().text == 'halo'
+}
+
+fn test_dispatch_mouse_normalizes_coords_and_marks_dirty() {
+	// Observe through a shared Signal pointer: captured mut scalars
+	// are closure-owned copies and invisible to the outer scope.
+	mut seen_v := signal(-1)
+	mut seen := &seen_v
+	mut a := new_app(fn () Node { return text_node('x') })
+	a.dirty = false
+	a.on_mouse = fn [seen] (e &tui.Event) bool {
+		seen.set(e.x * 1000 + e.y)
+		return true
+	}
+	a.dispatch_event(&tui.Event{
+		typ: .mouse_down
+		x:   5
+		y:   3
+	})
+	// term.ui reports 1-based SGR coords; App hands over 0-based.
+	assert seen.get() == 4002
+	assert a.dirty
+}
+
+fn test_dispatch_mouse_unhandled_stays_clean() {
+	mut a := new_app(fn () Node { return text_node('x') })
+	a.dirty = false
+	a.on_mouse = fn (e &tui.Event) bool { return false }
+	a.dispatch_event(&tui.Event{
+		typ:       .mouse_scroll
+		x:         2
+		y:         2
+		direction: .down
+	})
+	assert !a.dirty
+}
+
+fn test_new_app_mouse_defaults_off() {
+	a := new_app(fn () Node { return text_node('x') })
+	assert !a.mouse_enabled
 }
 
 fn test_check_dirty_flag() {

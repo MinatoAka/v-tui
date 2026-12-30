@@ -64,6 +64,7 @@ pub mut:
 	w                int
 	h                int
 	text             string
+	id               string
 	fg               tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
 	bg               tui.Color
 	paint_bg         bool
@@ -191,6 +192,23 @@ pub fn natural_size(node &Node) (int, int) {
 // layout_root lays out the tree with the root at rect (0, 0, width, height).
 pub fn layout_root(mut root Node, width int, height int) {
 	layout_node(mut root, 0, 0, width, height)
+}
+
+// hit_test returns the deepest node containing point (x, y) in absolute
+// buffer coordinates, or none when the point is outside `node`.
+// Later children win over earlier ones (they paint on top).
+pub fn hit_test(node &Node, x int, y int) ?&Node {
+	if x < node.x || x >= node.x + node.w || y < node.y || y >= node.y + node.h {
+		return none
+	}
+	mut i := node.children.len - 1
+	for i >= 0 {
+		if hit := hit_test(&node.children[i], x, y) {
+			return hit
+		}
+		i--
+	}
+	return node
 }
 
 fn layout_node(mut node Node, x int, y int, w int, h int) {

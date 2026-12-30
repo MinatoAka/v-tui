@@ -130,6 +130,39 @@ fn test_natural_size_of_container() {
 	assert h == 4
 }
 
+fn test_hit_test_returns_deepest_node() {
+	inner := container_node(Layout{ direction: .row }, [text_node('aa'), text_node('bb')])
+	mut root := container_node(Layout{
+		direction: .column
+		padding:   1
+	}, [inner, text_node('tail')])
+	layout_root(mut root, 20, 10)
+	hit := hit_test(&root, 1, 1) or { panic('expected hit') }
+	assert hit.text == 'aa'
+	hit2 := hit_test(&root, 3, 1) or { panic('expected hit') }
+	assert hit2.text == 'bb'
+	// padding area belongs to root itself
+	root_hit := hit_test(&root, 9, 9) or { panic('expected hit') }
+	assert root_hit.x == 0 && root_hit.text == ''
+}
+
+fn test_hit_test_outside_returns_none() {
+	mut root := container_node(Layout{ direction: .column }, [leaf_node(2, 2)])
+	layout_root(mut root, 10, 10)
+	mut is_none := true
+	if h := hit_test(&root, 20, 20) {
+		is_none = false
+		assert h.x == 0
+	}
+	assert is_none
+	mut is_none_neg := true
+	if h2 := hit_test(&root, -1, 0) {
+		is_none_neg = false
+		assert h2.x == 0
+	}
+	assert is_none_neg
+}
+
 fn test_text_node_intrinsic_width_counts_runes() {
 	n := text_node('héllo')
 	assert n.intrinsic_width == 5

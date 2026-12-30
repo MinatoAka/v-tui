@@ -32,6 +32,8 @@ fn test_list_node_marks_selected() {
 	assert n.children[2].text == '  tiga'
 	assert n.children[1].paint_bg
 	assert !n.children[0].paint_bg
+	assert n.children[1].id == 'item:1'
+	assert n.children[0].id == 'item:0'
 	assert n.layout.width == 12
 }
 

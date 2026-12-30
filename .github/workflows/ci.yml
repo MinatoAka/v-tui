@@ -28,6 +28,7 @@ jobs:
           v -cc clang -d use_bundled_libgc -o /tmp/v_tui .
           v -cc clang -d use_bundled_libgc -o /tmp/vtui_hello examples/hello
           v -cc clang -d use_bundled_libgc -o /tmp/vtui_counter examples/counter
+          v -cc clang -d use_bundled_libgc -o /tmp/vtui_bench examples/bench
 
       - name: Smoke test demo runtime (tmux)
         run: |
