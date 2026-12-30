@@ -6,11 +6,15 @@ bisa berubah antar-versi.
 
 ## [Unreleased]
 
+_(belum ada perubahan)_
+
+## [0.2.0] - 2026-12-30
+
 - App facade (`vtui/app.v`): `new_app(scene)`, hook `on_key`/`dirty_check`,
   `run()` — event loop + layout + paint + diff kini di library; demo root
   dan `examples/counter` memakainya. `paint_node` naik ke `vtui/widgets.v`.
 - CI: workflow GitHub Actions (build V dari source, test `vtui`, build
-  demo + examples) hijau pada run pertama.
+  demo + examples) hijau.
 
 ## [0.1.0] - 2026-12-30
 
