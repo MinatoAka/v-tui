@@ -3,8 +3,8 @@
 Framework TUI untuk [V](https://vlang.org) — renderer sel modern
 (layout flexbox-lite + state reaktif ringan) di atas primitif `term.ui`
 stdlib. Beda aliran dari MVU-nya termkit/bobatea komunitas: v-tui
-deklaratif-reaktif. Lisensi MIT. Status: **0.2.0-dev** di `main` (tag
-0.1.0 sudah ter-push, rilisnya masih draft) — renderer, layout, widget,
+deklaratif-reaktif. Lisensi MIT. Status: **0.2.0-dev** di `main` (rilis
+0.1.0 sudah terbit) — renderer, layout, widget,
 reaktif minimal, dan App facade sudah jalan; API belum stabil (pre-1.0).
 
 ## Status milestone
@@ -19,12 +19,13 @@ reaktif minimal, dan App facade sudah jalan; API belum stabil (pre-1.0).
   handling (`vtui/widgets.v` + test); demo interaktif di `main.v`.
 - [x] **M4 — Reaktif**: `Signal[T]` + `Tracker` (render-on-dirty);
   contoh counter interaktif di `main.v` (`vtui/reactive.v` + test).
-- [ ] **M5 — Pola rilis**: CHANGELOG + `examples/` + README jujur soal
-  status sudah siap **lokal** di 0.1.0; tag/push ke GitHub menyusul
-  lewat alur rilis deployer.
+- [x] **M5 — Pola rilis**: CHANGELOG + `examples/` + README jujur soal
+  status + tag `v0.1.0` + GitHub release terbit lewat alur deployer.
 
 Arsitektur berlapis: L0 primitif `term.ui` → L1 CellBuffer+diff →
 L2 layout flex-lite → L3 Signal reaktif minimal → L4 widget MVP.
+Seluruh panggilan gambar L0 terisolasi di `draw_changes`
+(`vtui/cellbuffer.v`); lifecycle loop ada di `vtui/app.v`.
 
 ## Prasyarat (Termux/arm64)
 

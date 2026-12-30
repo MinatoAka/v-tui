@@ -14,8 +14,8 @@ bisa berubah antar-versi.
 
 ## [0.1.0] - 2026-12-30
 
-Rilis lokal pertama. Repo belum di-push ke GitHub; tag dan publish
-menyusul lewat alur rilis deployer.
+Rilis pertama. Tag v0.1.0 dan GitHub release diterbitkan lewat alur
+deployer (repo: MinatoAka/v-tui).
 
 - **M0 — Scaffold**: LICENSE MIT, README, `v.mod`; toolchain V 0.5.3
   terverifikasi di Termux (`v version`).
