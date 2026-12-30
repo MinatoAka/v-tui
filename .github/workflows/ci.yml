@@ -64,3 +64,35 @@ jobs:
           grep -q "count = 1" /tmp/smoke2.txt
           tmux send-keys -t smoke Escape || true
           tmux kill-session -t smoke 2>/dev/null || true
+
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download V 0.5.3 (prebuilt)
+        run: |
+          curl -L https://github.com/vlang/v/releases/download/0.5.3/v_windows.zip -o v.zip
+          Expand-Archive v.zip -DestinationPath C:\vtmp
+          echo "C:\vtmp\v" >> $env:GITHUB_PATH
+
+      - name: Show V version
+        run: v version
+
+      - name: Test vtui (native Windows)
+        run: v -d use_bundled_libgc test ./vtui
+
+      - name: Build demo (native Windows)
+        run: v -d use_bundled_libgc -o v_tui.exe .
+
+      - name: Smoke demo starts
+        run: |
+          $p = Start-Process -FilePath .\v_tui.exe -PassThru -NoNewWindow
+          Start-Sleep -Seconds 3
+          if ($p.HasExited) {
+            Write-Host "demo exited early with code $($p.ExitCode)"
+            exit 1
+          }
+          Stop-Process -Id $p.Id -Force
+          Write-Host "demo stayed alive for 3s"
