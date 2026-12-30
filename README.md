@@ -11,7 +11,8 @@ deklaratif-reaktif. Lisensi MIT. Status: **M0 scaffold** (pre-1.0).
   jalan di Termux; hello-world TUI menampilkan teks statis.
 - [x] **M1 — Renderer**: CellBuffer + diff renderer (`vtui/cellbuffer.v`,
   test unit murni di `vtui/cellbuffer_test.v`).
-- [ ] **M2 — Layout**: flex-lite row/column/grow/padding.
+- [x] **M2 — Layout**: flex-lite row/column/grow/padding/margin/justify/align
+  (`vtui/layout.v` + test unit); contoh nested box di `main.v`.
 - [ ] **M3 — Widget dasar**: Box/Text/Input/List/Progress + key handling.
 - [ ] **M4 — Reaktif**: `Signal[T]` + render-on-dirty.
 - [ ] **M5 — Pola rilis**: CHANGELOG, `examples/`, tag `v0.1.0`.
