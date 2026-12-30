@@ -6,6 +6,10 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+_(nothing yet)_
+
+## [0.5.0] - 2026-12-30
+
 - Mouse support in the App facade: opt-in `mouse_enabled`, `on_mouse`
   hook with coordinates normalized to 0-based, `App.last_root`, and
   `hit_test` for picking nodes (List rows carry `item:<index>` ids;
