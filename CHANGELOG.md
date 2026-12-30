@@ -6,8 +6,9 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
-- Docs: condensed manual API summary in `docs/api.md` (linked from the
-  README); source doc comments (`v doc`) remain canonical.
+- Docs: `docs/api.md` is now fully generated from the vtui doc
+  comments by `docs/generate_docs.v`; CI regenerates it and fails on
+  drift. The earlier hand-written summary was replaced.
 
 ## [0.8.0] - 2026-12-30
 

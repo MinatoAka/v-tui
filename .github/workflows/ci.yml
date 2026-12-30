@@ -23,6 +23,11 @@ jobs:
       - name: Test vtui
         run: v -cc clang -d use_bundled_libgc test ./vtui
 
+      - name: Check generated API docs are in sync
+        run: |
+          v -cc clang -d use_bundled_libgc run docs/generate_docs.v
+          git diff --exit-code -- docs/api.md
+
       - name: Build demo + examples
         run: |
           v -cc clang -d use_bundled_libgc -o /tmp/v_tui .

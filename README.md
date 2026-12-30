@@ -67,8 +67,9 @@ API details live in the doc comments — generate them with:
 v doc ./vtui
 ```
 
-A condensed manual summary is in [docs/api.md](docs/api.md) (the
-source comments remain canonical).
+The reference summary in [docs/api.md](docs/api.md) is generated from
+those doc comments by `docs/generate_docs.v` (CI fails when it
+drifts) — do not edit it by hand; edit the comments instead.
 
 Start with `App` (`vtui/app.v`), then `CellBuffer`/`diff_cells`
 (`vtui/cellbuffer.v`), `Node`/`Layout` (`vtui/layout.v`), the widgets
