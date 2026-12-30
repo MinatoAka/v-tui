@@ -88,10 +88,15 @@ jobs:
 
       - name: Smoke demo starts
         run: |
-          $p = Start-Process -FilePath .\v_tui.exe -PassThru -NoNewWindow
+          $p = Start-Process -FilePath .\v_tui.exe -PassThru -NoNewWindow -RedirectStandardOutput smoke.out -RedirectStandardError smoke.err
           Start-Sleep -Seconds 3
           if ($p.HasExited) {
-            Write-Host "demo exited early with code $($p.ExitCode)"
+            $err = Get-Content smoke.err -Raw -ErrorAction SilentlyContinue
+            Write-Host "demo exited with code $($p.ExitCode); stderr: $err"
+            if ($err -match "could not get stdin console mode") {
+              Write-Host "expected in console-less CI runner: binary reached term.ui init"
+              exit 0
+            }
             exit 1
           }
           Stop-Process -Id $p.Id -Force
