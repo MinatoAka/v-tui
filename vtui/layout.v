@@ -31,11 +31,16 @@ pub enum Align {
 // gap is the spacing between consecutive children along the main axis.
 pub struct Layout {
 pub mut:
-	direction      Direction = .column
-	width          int       = -1
-	height         int       = -1
-	grow           int
-	gap            int
+	direction Direction = .column
+	width     int       = -1
+	height    int       = -1
+	grow      int
+	gap       int
+	// wrap breaks children into multiple lines when they exceed the
+	// container's main-axis size at layout time. natural_size stays
+	// single-line, so wrap takes effect when the container receives a
+	// bounded size (explicit width/height or grow/stretch from parent).
+	wrap           bool
 	padding        int
 	padding_top    int = -1
 	padding_right  int = -1
@@ -229,7 +234,6 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 	content_main := if is_row { content_w } else { content_h }
 	content_cross := if is_row { content_h } else { content_w }
 	gap := clamp_nonneg(node.layout.gap)
-	gap_total := if node.children.len > 1 { gap * (node.children.len - 1) } else { 0 }
 
 	// Natural size of every child.
 	mut naturals_w := []int{}
@@ -240,86 +244,161 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 		naturals_h << ch
 	}
 
-	// Distribute leftover main-axis space: grow first, then justify.
-	mut total_grow := 0
-	mut used_main := 0
+	// Outer (natural + margins) sizes per child.
+	mut outer_main := []int{}
+	mut outer_cross := []int{}
 	for i, child in node.children {
-		if child.layout.grow > 0 {
-			total_grow += child.layout.grow
-		}
 		nat_main := if is_row { naturals_w[i] } else { naturals_h[i] }
+		nat_cross := if is_row { naturals_h[i] } else { naturals_w[i] }
 		main_margins := if is_row {
 			child.layout.mar_left() + child.layout.mar_right()
 		} else {
 			child.layout.mar_top() + child.layout.mar_bottom()
 		}
-		used_main += nat_main + main_margins
-	}
-	used_main += gap_total
-	leftover := content_main - used_main
-	mut main_sizes := []int{}
-	for i in 0 .. node.children.len {
-		main_sizes << if is_row { naturals_w[i] } else { naturals_h[i] }
-	}
-	mut justify_offset := 0
-	if leftover > 0 && total_grow > 0 {
-		mut distributed := 0
-		for i, child in node.children {
-			if child.layout.grow > 0 {
-				extra := leftover * child.layout.grow / total_grow
-				main_sizes[i] += extra
-				distributed += extra
-			}
+		cross_margins := if is_row {
+			child.layout.mar_top() + child.layout.mar_bottom()
+		} else {
+			child.layout.mar_left() + child.layout.mar_right()
 		}
-		mut rem := leftover - distributed
-		for i, child in node.children {
-			if rem <= 0 {
-				break
-			}
-			if child.layout.grow > 0 {
-				main_sizes[i]++
-				rem--
-			}
-		}
-	} else if leftover > 0 {
-		justify_offset = match node.layout.justify {
-			.start { 0 }
-			.center { leftover / 2 }
-			.end { leftover }
-		}
+		outer_main << nat_main + main_margins
+		outer_cross << nat_cross + cross_margins
 	}
 
-	// Place children one by one, then recurse into each.
-	mut cursor := justify_offset
-	for i in 0 .. node.children.len {
-		child := node.children[i]
-		main_start := if is_row { child.layout.mar_left() } else { child.layout.mar_top() }
-		main_end := if is_row { child.layout.mar_right() } else { child.layout.mar_bottom() }
-		cross_start := if is_row { child.layout.mar_top() } else { child.layout.mar_left() }
-		cross_end := if is_row { child.layout.mar_bottom() } else { child.layout.mar_right() }
-		nat_cross := if is_row { naturals_h[i] } else { naturals_w[i] }
-		mut cross_size := nat_cross
-		explicit_cross := if is_row { child.layout.height } else { child.layout.width }
-		if node.layout.align == .stretch && explicit_cross < 0 {
-			cross_size = clamp_nonneg(content_cross - cross_start - cross_end)
+	// Split children into lines (a single line unless wrap is on).
+	mut lines := [][]int{}
+	if node.layout.wrap {
+		mut cur := []int{}
+		mut cur_used := 0
+		for i in 0 .. node.children.len {
+			mut add := outer_main[i]
+			if cur.len > 0 {
+				add += gap
+			}
+			if cur.len > 0 && cur_used + add > content_main {
+				lines << cur.clone()
+				cur = []
+				cur_used = 0
+				add = outer_main[i]
+			}
+			cur << i
+			cur_used += add
 		}
-		mut cross_offset := cross_start
-		if node.layout.align == .center {
-			cross_offset = cross_start + clamp_nonneg(content_cross - cross_size - cross_start - cross_end) / 2
-		} else if node.layout.align == .end {
-			cross_offset = cross_start + clamp_nonneg(content_cross - cross_size - cross_start - cross_end)
+		if cur.len > 0 {
+			lines << cur.clone()
 		}
-		child_x := if is_row { content_x + cursor + main_start } else { content_x + cross_offset }
-		child_y := if is_row { content_y + cross_offset } else { content_y + cursor + main_start }
-		child_w := if is_row { main_sizes[i] } else { cross_size }
-		child_h := if is_row { cross_size } else { main_sizes[i] }
-		cursor += (if is_row { child_w } else { child_h }) + main_start + main_end
-		if i < node.children.len - 1 {
-			cursor += gap
+	} else {
+		mut all := []int{}
+		for i in 0 .. node.children.len {
+			all << i
 		}
+		lines << all
+	}
 
-		mut copy_child := child
-		layout_node(mut copy_child, child_x, child_y, child_w, child_h)
-		node.children[i] = copy_child
+	mut main_sizes := []int{len: node.children.len}
+	for i in 0 .. node.children.len {
+		main_sizes[i] = if is_row { naturals_w[i] } else { naturals_h[i] }
+	}
+
+	// Per line: distribute leftover main-axis space (grow first, then
+	// justify) and measure the line's cross size. Without wrap there is
+	// a single line spanning the container's whole cross size.
+	mut line_justify := []int{}
+	mut line_crosses := []int{}
+	for line in lines {
+		mut used := 0
+		mut total_grow := 0
+		mut cross_max := 0
+		for idx in line {
+			used += outer_main[idx]
+			if node.children[idx].layout.grow > 0 {
+				total_grow += node.children[idx].layout.grow
+			}
+			if outer_cross[idx] > cross_max {
+				cross_max = outer_cross[idx]
+			}
+		}
+		if line.len > 1 {
+			used += gap * (line.len - 1)
+		}
+		leftover := content_main - used
+		mut justify_offset := 0
+		if leftover > 0 && total_grow > 0 {
+			mut distributed := 0
+			for idx in line {
+				if node.children[idx].layout.grow > 0 {
+					extra := leftover * node.children[idx].layout.grow / total_grow
+					main_sizes[idx] += extra
+					distributed += extra
+				}
+			}
+			mut rem := leftover - distributed
+			for idx in line {
+				if rem <= 0 {
+					break
+				}
+				if node.children[idx].layout.grow > 0 {
+					main_sizes[idx]++
+					rem--
+				}
+			}
+		} else if leftover > 0 {
+			justify_offset = match node.layout.justify {
+				.start { 0 }
+				.center { leftover / 2 }
+				.end { leftover }
+			}
+		}
+		line_justify << justify_offset
+		line_crosses << if node.layout.wrap { cross_max } else { content_cross }
+	}
+
+	// Place children line by line, then recurse into each.
+	mut cross_cursor := 0
+	for li, line in lines {
+		line_cross := line_crosses[li]
+		mut cursor := line_justify[li]
+		for pos, i in line {
+			child := node.children[i]
+			main_start := if is_row { child.layout.mar_left() } else { child.layout.mar_top() }
+			main_end := if is_row { child.layout.mar_right() } else { child.layout.mar_bottom() }
+			cross_start := if is_row { child.layout.mar_top() } else { child.layout.mar_left() }
+			cross_end := if is_row { child.layout.mar_bottom() } else { child.layout.mar_right() }
+			nat_cross := if is_row { naturals_h[i] } else { naturals_w[i] }
+			mut cross_size := nat_cross
+			explicit_cross := if is_row { child.layout.height } else { child.layout.width }
+			if node.layout.align == .stretch && explicit_cross < 0 {
+				cross_size = clamp_nonneg(line_cross - cross_start - cross_end)
+			}
+			mut cross_offset := cross_start
+			if node.layout.align == .center {
+				cross_offset = cross_start + clamp_nonneg(line_cross - cross_size - cross_start - cross_end) / 2
+			} else if node.layout.align == .end {
+				cross_offset = cross_start + clamp_nonneg(line_cross - cross_size - cross_start - cross_end)
+			}
+			child_x := if is_row {
+				content_x + cursor + main_start
+			} else {
+				content_x + cross_cursor + cross_offset
+			}
+			child_y := if is_row {
+				content_y + cross_cursor + cross_offset
+			} else {
+				content_y + cursor + main_start
+			}
+			child_w := if is_row { main_sizes[i] } else { cross_size }
+			child_h := if is_row { cross_size } else { main_sizes[i] }
+			cursor += (if is_row { child_w } else { child_h }) + main_start + main_end
+			if pos < line.len - 1 {
+				cursor += gap
+			}
+
+			mut copy_child := child
+			layout_node(mut copy_child, child_x, child_y, child_w, child_h)
+			node.children[i] = copy_child
+		}
+		cross_cursor += line_cross
+		if li < lines.len - 1 {
+			cross_cursor += gap
+		}
 	}
 }

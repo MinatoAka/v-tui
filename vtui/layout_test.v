@@ -267,3 +267,89 @@ fn test_uniform_padding_still_applies_all_sides() {
 	assert l2.mar_right() == 7
 	assert l2.mar_left() == 2
 }
+
+fn test_wrap_row_breaks_into_second_line() {
+	mut root := container_node(Layout{
+		direction: .row
+		wrap:      true
+	}, [leaf_node(8, 2), leaf_node(8, 2), leaf_node(8, 2)])
+	layout_root(mut root, 20, 10)
+	// 8+8 fits 20; third wraps below (line height 2).
+	assert root.children[0].x == 0 && root.children[0].y == 0
+	assert root.children[1].x == 8 && root.children[1].y == 0
+	assert root.children[2].x == 0 && root.children[2].y == 2
+}
+
+fn test_wrap_row_gap_between_items_and_lines() {
+	mut root := container_node(Layout{
+		direction: .row
+		wrap:      true
+		gap:       1
+	}, [leaf_node(8, 2), leaf_node(8, 2), leaf_node(8, 2)])
+	layout_root(mut root, 20, 10)
+	// 8+1+8=17 fits; third at y = line2 + gap1 = 3.
+	assert root.children[1].x == 9 && root.children[1].y == 0
+	assert root.children[2].x == 0 && root.children[2].y == 3
+}
+
+fn test_wrap_column_breaks_into_second_column() {
+	mut root := container_node(Layout{
+		direction: .column
+		wrap:      true
+	}, [leaf_node(3, 5), leaf_node(3, 5), leaf_node(3, 5)])
+	layout_root(mut root, 10, 12)
+	// 5+5 fits height 12; third wraps to x = 3 (first column width).
+	assert root.children[1].y == 5 && root.children[1].x == 0
+	assert root.children[2].x == 3 && root.children[2].y == 0
+}
+
+fn test_wrap_justify_center_per_line() {
+	mut root := container_node(Layout{
+		direction: .row
+		wrap:      true
+		justify:   .center
+	}, [leaf_node(8, 1), leaf_node(8, 1), leaf_node(8, 1)])
+	layout_root(mut root, 20, 10)
+	// line1 leftover 4 -> offset 2; line2 leftover 12 -> offset 6.
+	assert root.children[0].x == 2
+	assert root.children[1].x == 10
+	assert root.children[2].x == 6 && root.children[2].y == 1
+}
+
+fn test_wrap_grow_distributes_per_line() {
+	mut a := leaf_node(8, 1)
+	a.layout.grow = 1
+	mut b := leaf_node(8, 1)
+	b.layout.grow = 1
+	mut c := leaf_node(8, 1)
+	c.layout.grow = 1
+	mut root := container_node(Layout{
+		direction: .row
+		wrap:      true
+	}, [a, b, c])
+	layout_root(mut root, 20, 10)
+	// line1: leftover 4 split -> each 10 wide. line2: leftover 12 -> 20.
+	assert root.children[0].w == 10
+	assert root.children[1].w == 10 && root.children[1].x == 10
+	assert root.children[2].w == 20 && root.children[2].y == 1
+}
+
+fn test_no_wrap_keeps_single_line_overflow() {
+	mut root := container_node(Layout{ direction: .row }, [
+		leaf_node(8, 2),
+		leaf_node(8, 2),
+		leaf_node(8, 2),
+	])
+	layout_root(mut root, 20, 10)
+	// without wrap the third child simply overflows on the same line.
+	assert root.children[2].x == 16 && root.children[2].y == 0
+}
+
+fn test_natural_size_ignores_wrap() {
+	root := container_node(Layout{
+		direction: .row
+		wrap:      true
+	}, [leaf_node(8, 2), leaf_node(8, 2), leaf_node(8, 2)])
+	w, h := natural_size(root)
+	assert w == 24 && h == 2
+}

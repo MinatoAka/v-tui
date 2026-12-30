@@ -6,6 +6,10 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+- Layout wrap: `Layout.wrap` breaks children into multiple lines when
+  they exceed the container's main-axis size at layout time (grow and
+  justify then apply per line; `natural_size` stays single-line). The
+  demo enables it on the body row for narrow terminals.
 - Docs: `docs/api.md` is now fully generated from the vtui doc
   comments by `docs/generate_docs.v`; CI regenerates it and fails on
   drift. The earlier hand-written summary was replaced.

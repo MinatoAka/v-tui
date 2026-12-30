@@ -244,11 +244,16 @@ gap is the spacing between consecutive children along the main axis.
 ```v
 pub struct Layout {
 pub mut:
-direction      Direction = .column
-width          int       = -1
-height         int       = -1
-grow           int
-gap            int
+direction Direction = .column
+width     int       = -1
+height    int       = -1
+grow      int
+gap       int
+// wrap breaks children into multiple lines when they exceed the
+// container's main-axis size at layout time. natural_size stays
+// single-line, so wrap takes effect when the container receives a
+// bounded size (explicit width/height or grow/stretch from parent).
+wrap           bool
 padding        int
 padding_top    int = -1
 padding_right  int = -1

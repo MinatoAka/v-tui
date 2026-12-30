@@ -92,6 +92,7 @@ fn build_tree(st &DemoState) vtui.Node {
 		grow:      1
 		padding:   1
 		gap:       1
+		wrap:      true
 	}, [left, right])
 	footer_text := match st.focus {
 		0 { 'Input focused: type text, Tab switches focus' }
