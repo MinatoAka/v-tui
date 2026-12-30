@@ -32,7 +32,9 @@ pub fn progress_bar(width int, ratio f64) Node {
 	if filled > w {
 		filled = w
 	}
-	return text_node('[' + '#'.repeat(filled) + '-'.repeat(w - filled) + ']')
+	mut n := text_node('[' + '#'.repeat(filled) + '-'.repeat(w - filled) + ']')
+	n.id = 'progress'
+	return n
 }
 
 // ListState is the List widget's state: items and the selected index.
@@ -416,7 +418,7 @@ pub fn paint_node(mut b CellBuffer, node &Node, inherited tui.Color) {
 	effective := if node.paint_bg { node.bg } else { inherited }
 	if node.paint_bg {
 		b.fill_rect(node.x, node.y, node.w, node.h, Cell{
-			ch: ` `
+			ch: ' '
 			fg: tui.Color{ r: 255, g: 255, b: 255 }
 			bg: node.bg
 		})
@@ -430,24 +432,24 @@ pub fn paint_node(mut b CellBuffer, node &Node, inherited tui.Color) {
 	if node.ring && node.w > 0 && node.h > 0 {
 		for xx in node.x .. node.x + node.w {
 			b.set_cell(xx, node.y, Cell{
-				ch: `-`
+				ch: '-'
 				fg: node.fg
 				bg: effective
 			})
 			b.set_cell(xx, node.y + node.h - 1, Cell{
-				ch: `-`
+				ch: '-'
 				fg: node.fg
 				bg: effective
 			})
 		}
 		for yy in node.y .. node.y + node.h {
 			b.set_cell(node.x, yy, Cell{
-				ch: `|`
+				ch: '|'
 				fg: node.fg
 				bg: effective
 			})
 			b.set_cell(node.x + node.w - 1, yy, Cell{
-				ch: `|`
+				ch: '|'
 				fg: node.fg
 				bg: effective
 			})
@@ -455,7 +457,7 @@ pub fn paint_node(mut b CellBuffer, node &Node, inherited tui.Color) {
 		for cx in [node.x, node.x + node.w - 1] {
 			for cy in [node.y, node.y + node.h - 1] {
 				b.set_cell(cx, cy, Cell{
-					ch: `+`
+					ch: '+'
 					fg: node.fg
 					bg: effective
 				})

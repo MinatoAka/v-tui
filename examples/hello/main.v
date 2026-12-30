@@ -31,7 +31,7 @@ fn frame(mut app App) {
 	bg := tui.Color{ r: 63, g: 81, b: 181 }
 	rx := if width > 46 { (width - 46) / 2 } else { 0 }
 	b.fill_rect(rx, 4, 46, 9, vtui.Cell{
-		ch: ` `
+		ch: ' '
 		fg: fg
 		bg: bg
 	})

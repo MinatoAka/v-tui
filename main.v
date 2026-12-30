@@ -188,10 +188,26 @@ fn demo_mouse(mut st &DemoState, app &vtui.App, e &tui.Event) bool {
 		}
 		return false
 	}
-	if e.typ != .mouse_down {
+	if e.typ != .mouse_down && e.typ != .mouse_drag {
 		return false
 	}
 	hit := vtui.hit_test(&app.last_root, e.x, e.y) or { return false }
+	if hit.id == 'progress' {
+		// Drag (or click) along the bar sets the ratio from the column:
+		// hit.x is '[', the bar body spans the next w-2 cells.
+		mut ratio := f64(e.x - hit.x - 1) / 20.0
+		if ratio < 0 {
+			ratio = 0
+		}
+		if ratio > 1 {
+			ratio = 1
+		}
+		if ratio != st.progress {
+			st.progress = ratio
+			return true
+		}
+		return false
+	}
 	if hit.id.len > 5 && hit.id[..5] == 'item:' {
 		idx := hit.id[5..].int()
 		if idx >= 0 && idx < st.list.items.len && idx != st.list.selected {

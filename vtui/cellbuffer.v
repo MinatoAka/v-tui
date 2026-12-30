@@ -2,12 +2,14 @@ module vtui
 
 import term.ui as tui
 
-// Cell is one screen cell: the rune drawn there, plus its colors.
-// cont=true marks the second (continuation) cell of a double-width rune
-// (CJK/emoji); continuation cells are not drawn as glyphs of their own.
+// Cell is one screen cell: the grapheme cluster drawn there (one or
+// more runes: a base rune plus combining marks, ZWJ sequences,
+// variation selectors, skin tones, ...), plus its colors.
+// cont=true marks the second (continuation) cell of a double-width
+// grapheme; continuation cells carry an empty ch and are not drawn.
 pub struct Cell {
 pub mut:
-	ch   rune      = ` `
+	ch   string     = ' '
 	fg   tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
 	bg   tui.Color
 	bold bool
@@ -82,6 +84,91 @@ pub fn rune_width(r rune) int {
 	return 1
 }
 
+fn is_regional_indicator(r rune) bool {
+	v := int(r)
+	return v >= 0x1f1e6 && v <= 0x1f1ff
+}
+
+fn is_combining_mark(r rune) bool {
+	v := int(r)
+	return (v >= 0x300 && v <= 0x36f) || (v >= 0x483 && v <= 0x489)
+		|| (v >= 0x591 && v <= 0x5bd) || (v >= 0x610 && v <= 0x61a)
+		|| (v >= 0x64b && v <= 0x65f) || (v >= 0x1ab0 && v <= 0x1aff)
+		|| (v >= 0x1dc0 && v <= 0x1dff) || (v >= 0x20d0 && v <= 0x20ff)
+		|| (v >= 0xfe00 && v <= 0xfe0f) || (v >= 0xfe20 && v <= 0xfe2f)
+		|| (v >= 0xe0100 && v <= 0xe01ef)
+}
+
+fn is_extender(r rune) bool {
+	v := int(r)
+	// Combining marks, skin tones, and the keycap tail U+20E3.
+	return is_combining_mark(r) || (v >= 0x1f3fb && v <= 0x1f3ff) || v == 0x20e3
+}
+
+// split_graphemes splits s into grapheme clusters: a base rune plus any
+// following combining marks, variation selectors, skin-tone modifiers,
+// or keycap marks; regional-indicator pairs (flags); and ZWJ chains
+// (base ZWJ base ...). This is a pragmatic subset of UAX #29 covering
+// the sequences terminals render as one glyph.
+pub fn split_graphemes(s string) []string {
+	runes := s.runes()
+	mut clusters := []string{}
+	mut i := 0
+	for i < runes.len {
+		mut cluster := [runes[i]]
+		i++
+		if is_regional_indicator(cluster[0]) && i < runes.len && is_regional_indicator(runes[i]) {
+			cluster << runes[i]
+			i++
+		}
+		for i < runes.len {
+			r := runes[i]
+			if is_extender(r) {
+				cluster << r
+				i++
+				continue
+			}
+			if r == `\u200d` {
+				cluster << r
+				i++
+				if i < runes.len {
+					cluster << runes[i]
+					i++
+				}
+				continue
+			}
+			break
+		}
+		clusters << cluster.string()
+	}
+	return clusters
+}
+
+// grapheme_width returns the column width of one grapheme cluster:
+// 2 for wide bases, ZWJ sequences, VS16 emoji presentation and
+// regional-indicator pairs; 1 for a lone combining cluster; 0 for ''.
+pub fn grapheme_width(g string) int {
+	if g.len == 0 {
+		return 0
+	}
+	rs := g.runes()
+	for r in rs {
+		if r == `\ufe0e` {
+			return 1
+		}
+	}
+	for r in rs {
+		if r == `\ufe0f` || r == `\u200d` {
+			return 2
+		}
+	}
+	if rs.len >= 2 && is_regional_indicator(rs[0]) && is_regional_indicator(rs[1]) {
+		return 2
+	}
+	w := rune_width(rs[0])
+	return if w == 0 { 1 } else { w }
+}
+
 // set_cell writes the cell at (x, y); out of bounds is a no-op (clipped).
 // Overwriting half of a double-width pair clears the other half to a
 // space carrying the new cell's style.
@@ -91,10 +178,10 @@ pub fn (mut b CellBuffer) set_cell(x int, y int, cell Cell) {
 	}
 	idx := y * b.width + x
 	existing := b.cells[idx]
-	if !existing.cont && rune_width(existing.ch) == 2 && !cell.cont && rune_width(cell.ch) != 2 {
+	if !existing.cont && grapheme_width(existing.ch) == 2 && !cell.cont && grapheme_width(cell.ch) != 2 {
 		if b.in_bounds(x + 1, y) && b.cells[idx + 1].cont {
 			b.cells[idx + 1] = Cell{
-				ch: ` `
+				ch: ' '
 				fg: cell.fg
 				bg: cell.bg
 			}
@@ -102,9 +189,9 @@ pub fn (mut b CellBuffer) set_cell(x int, y int, cell Cell) {
 	}
 	if existing.cont && !cell.cont && x > 0 {
 		prev := b.cells[idx - 1]
-		if !prev.cont && rune_width(prev.ch) == 2 {
+		if !prev.cont && grapheme_width(prev.ch) == 2 {
 			b.cells[idx - 1] = Cell{
-				ch: ` `
+				ch: ' '
 				fg: cell.fg
 				bg: cell.bg
 			}
@@ -114,51 +201,23 @@ pub fn (mut b CellBuffer) set_cell(x int, y int, cell Cell) {
 }
 
 // set_text writes a string starting at (x, y) with a uniform fg/bg.
-// Double-width runes occupy two cells (the second tagged cont);
-// zero-width runes are skipped. Clipped at the right/bottom edges
-// (a wide rune at the edge is dropped whole). Grapheme-lite joining:
-// a ZWJ sequence keeps only its first glyph (the rest is skipped),
-// and VS16 upgrades a preceding width-1 glyph to wide.
+// The text is split into grapheme clusters (see split_graphemes);
+// wide clusters occupy two cells (the second tagged cont with an
+// empty ch). Clipped at the right/bottom edges (a wide cluster at
+// the edge is dropped whole).
 pub fn (mut b CellBuffer) set_text(x int, y int, text string, fg tui.Color, bg tui.Color) {
 	mut cx := x
-	mut join_next := false
-	for ch in text.runes() {
-		if ch == `\u200d` {
-			join_next = true
-			continue
-		}
-		if join_next {
-			join_next = false
-			continue
-		}
-		if ch == `\ufe0f` {
-			if cx > x && b.in_bounds(cx, y) {
-				prev := b.get_cell(cx - 1, y)
-				if !prev.cont && rune_width(prev.ch) == 1 {
-					b.set_cell(cx, y, Cell{
-						ch:   ` `
-						fg:   prev.fg
-						bg:   prev.bg
-						cont: true
-					})
-					cx++
-				}
-			}
-			continue
-		}
-		w := rune_width(ch)
-		if w == 0 {
-			continue
-		}
+	for g in split_graphemes(text) {
+		w := grapheme_width(g)
 		if w == 2 {
 			if b.in_bounds(cx, y) && b.in_bounds(cx + 1, y) {
 				b.set_cell(cx, y, Cell{
-					ch: ch
+					ch: g
 					fg: fg
 					bg: bg
 				})
 				b.set_cell(cx + 1, y, Cell{
-					ch:   ` `
+					ch:   ''
 					fg:   fg
 					bg:   bg
 					cont: true
@@ -167,7 +226,7 @@ pub fn (mut b CellBuffer) set_text(x int, y int, text string, fg tui.Color, bg t
 			cx += 2
 		} else {
 			b.set_cell(cx, y, Cell{
-				ch: ch
+				ch: g
 				fg: fg
 				bg: bg
 			})
@@ -247,15 +306,15 @@ pub fn draw_changes(mut ctx &tui.Context, changes []Change) {
 	mut i := 0
 	for i < changes.len {
 		first := changes[i]
-		mut runes := []rune{}
+		mut run_str := ''
 		mut j := i
 		for j < changes.len && changes[j].y == first.y && changes[j].cell.fg == first.cell.fg
 			&& changes[j].cell.bg == first.cell.bg && changes[j].cell.bold == first.cell.bold
 			&& changes[j].x == first.x + (j - i) {
-			// Wide-rune continuation cells are not drawn: the wide glyph
-			// already occupies two terminal columns.
+			// Wide-grapheme continuation cells are not drawn: the wide
+			// glyph already occupies two terminal columns.
 			if !changes[j].cell.cont {
-				runes << changes[j].cell.ch
+				run_str += changes[j].cell.ch
 			}
 			j++
 		}
@@ -265,7 +324,7 @@ pub fn draw_changes(mut ctx &tui.Context, changes []Change) {
 		}
 		ctx.set_color(first.cell.fg)
 		ctx.set_bg_color(first.cell.bg)
-		ctx.draw_text(first.x + 1, first.y + 1, runes.string())
+		ctx.draw_text(first.x + 1, first.y + 1, run_str)
 		i = j
 	}
 }

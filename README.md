@@ -8,12 +8,13 @@
 [![Support via Saweria](https://img.shields.io/badge/Support-Saweria-orange)](https://saweria.co/AKaAturDompet)
 
 A declarative-reactive TUI framework for [V](https://vlang.org), built
-on the stdlib `term.ui` primitives: cell-buffer diff renderer,
-flex-lite layout, Box/Text/Input/List/Progress widgets, `Signal`
-reactivity, and an App facade (`new_app` + hooks + `run()`).
+on the stdlib `term.ui` primitives: grapheme-aware cell-buffer diff
+renderer (correct CJK/emoji widths), flex-lite layout,
+Box/Text/Input/List/Progress widgets, `Signal` reactivity, and an
+App facade (`new_app` + hooks + `run()`) with keyboard and mouse.
 
-MIT licensed. **Status: 0.9.0** (latest release; blueprint milestones
-M0–M5 complete). The API is **not
+MIT licensed. **Status: 0.10.0-dev** on `main` (0.9.0 is the latest
+release; blueprint milestones M0–M5 complete). The API is **not
 stable yet** — v-tui sits on pre-1.0 V, and layout is still flex-lite.
 Current focus: Unix/Termux.
 

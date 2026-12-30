@@ -96,8 +96,8 @@ pub fn leaf_node(width int, height int) Node {
 // width is the sum of the runes' column widths (CJK/emoji = 2).
 pub fn text_node(text string) Node {
 	mut w := 0
-	for r in text.runes() {
-		w += rune_width(r)
+	for g in split_graphemes(text) {
+		w += grapheme_width(g)
 	}
 	return Node{
 		intrinsic_width:  w

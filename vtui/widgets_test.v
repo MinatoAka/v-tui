@@ -7,6 +7,7 @@ fn test_progress_bar_fill() {
 	assert progress_bar(10, 0).text == '[----------]'
 	assert progress_bar(10, 1).text == '[##########]'
 	assert progress_bar(0, 0.5).text == '[]'
+	assert progress_bar(10, 0.5).id == 'progress'
 }
 
 fn test_progress_bar_clamps_ratio() {
@@ -218,14 +219,14 @@ fn test_paint_focus_ring_border() {
 	layout_root(mut root, 10, 5)
 	mut b := new_cell_buffer(10, 5)
 	paint_node(mut b, root, tui.Color{})
-	assert b.get_cell(0, 0).ch == `+`
-	assert b.get_cell(9, 0).ch == `+`
-	assert b.get_cell(0, 4).ch == `+`
-	assert b.get_cell(9, 4).ch == `+`
-	assert b.get_cell(5, 0).ch == `-`
-	assert b.get_cell(5, 4).ch == `-`
-	assert b.get_cell(0, 2).ch == `|`
-	assert b.get_cell(9, 2).ch == `|`
+	assert b.get_cell(0, 0).ch == '+'
+	assert b.get_cell(9, 0).ch == '+'
+	assert b.get_cell(0, 4).ch == '+'
+	assert b.get_cell(9, 4).ch == '+'
+	assert b.get_cell(5, 0).ch == '-'
+	assert b.get_cell(5, 4).ch == '-'
+	assert b.get_cell(0, 2).ch == '|'
+	assert b.get_cell(9, 2).ch == '|'
 }
 
 fn test_paint_no_ring_by_default() {
@@ -239,8 +240,8 @@ fn test_paint_no_ring_by_default() {
 	mut b := new_cell_buffer(10, 5)
 	paint_node(mut b, root, tui.Color{})
 	// text starts at padded (1,1); corners stay plain bg spaces.
-	assert b.get_cell(1, 1).ch == `h`
-	assert b.get_cell(0, 0).ch == ` `
+	assert b.get_cell(1, 1).ch == 'h'
+	assert b.get_cell(0, 0).ch == ' '
 }
 
 fn test_wrapped_text_empty_is_one_line() {

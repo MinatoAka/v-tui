@@ -94,14 +94,16 @@ run starts the event loop (blocks until Esc/q or on_key exits itself).
 
 ### `pub struct Cell`
 
-Cell is one screen cell: the rune drawn there, plus its colors.
-cont=true marks the second (continuation) cell of a double-width rune
-(CJK/emoji); continuation cells are not drawn as glyphs of their own.
+Cell is one screen cell: the grapheme cluster drawn there (one or
+more runes: a base rune plus combining marks, ZWJ sequences,
+variation selectors, skin tones, ...), plus its colors.
+cont=true marks the second (continuation) cell of a double-width
+grapheme; continuation cells carry an empty ch and are not drawn.
 
 ```v
 pub struct Cell {
 pub mut:
-ch   rune      = ` `
+ch   string     = ' '
 fg   tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
 bg   tui.Color
 bold bool
@@ -140,6 +142,20 @@ get_cell returns the cell at (x, y); out of bounds returns blank_cell.
 rune_width returns the column width of a rune: 2 for CJK/emoji
 (fullwidth), 0 for control and combining marks, 1 otherwise.
 
+### `pub fn split_graphemes(s string) []string`
+
+split_graphemes splits s into grapheme clusters: a base rune plus any
+following combining marks, variation selectors, skin-tone modifiers,
+or keycap marks; regional-indicator pairs (flags); and ZWJ chains
+(base ZWJ base ...). This is a pragmatic subset of UAX #29 covering
+the sequences terminals render as one glyph.
+
+### `pub fn grapheme_width(g string) int`
+
+grapheme_width returns the column width of one grapheme cluster:
+2 for wide bases, ZWJ sequences, VS16 emoji presentation and
+regional-indicator pairs; 1 for a lone combining cluster; 0 for ''.
+
 ### `pub fn (mut b CellBuffer) set_cell(x int, y int, cell Cell)`
 
 set_cell writes the cell at (x, y); out of bounds is a no-op (clipped).
@@ -149,11 +165,10 @@ space carrying the new cell's style.
 ### `pub fn (mut b CellBuffer) set_text(x int, y int, text string, fg tui.Color, bg tui.Color)`
 
 set_text writes a string starting at (x, y) with a uniform fg/bg.
-Double-width runes occupy two cells (the second tagged cont);
-zero-width runes are skipped. Clipped at the right/bottom edges
-(a wide rune at the edge is dropped whole). Grapheme-lite joining:
-a ZWJ sequence keeps only its first glyph (the rest is skipped),
-and VS16 upgrades a preceding width-1 glyph to wide.
+The text is split into grapheme clusters (see split_graphemes);
+wide clusters occupy two cells (the second tagged cont with an
+empty ch). Clipped at the right/bottom edges (a wide cluster at
+the edge is dropped whole).
 
 ### `pub fn (mut b CellBuffer) fill_rect(x int, y int, w int, h int, cell Cell)`
 
