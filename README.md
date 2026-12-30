@@ -7,16 +7,35 @@
 ![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Termux-lightgrey)
 [![Support via Saweria](https://img.shields.io/badge/Support-Saweria-orange)](https://saweria.co/AKaAturDompet)
 
-A declarative-reactive TUI framework for [V](https://vlang.org), built
-on the stdlib `term.ui` primitives: grapheme-aware cell-buffer diff
-renderer (correct CJK/emoji widths), flex-lite layout,
-Box/Text/Input/List/Progress widgets, `Signal` reactivity, and an
-App facade (`new_app` + hooks + `run()`) with keyboard and mouse.
+**A declarative-reactive TUI framework for [V](https://vlang.org).**
+v-tui layers a modern cell renderer on top of the stdlib `term.ui`
+primitives: you describe the interface as a tree of nodes, and the
+library handles layout, painting, and minimal diffs to the terminal —
+only changed cells are written each frame.
 
-MIT licensed. **Status: 0.10.0-dev** on `main` (0.9.0 is the latest
-release; blueprint milestones M0–M5 complete). The API is **not
-stable yet** — v-tui sits on pre-1.0 V, and layout is still flex-lite.
-Current focus: Unix/Termux.
+MIT licensed · **Status: 0.10.0** (latest release) · Unix/Termux ·
+API not stable yet (pre-1.0 V)
+
+## Features
+
+- **Renderer** — double-buffered cell diffing with run-grouping,
+  full repaint on resize, grapheme-aware text: correct widths for
+  CJK, emoji (ZWJ sequences, skin tones, flags), and combining marks.
+- **Layout** — flex-lite: row/column, `grow`, `gap`, explicit sizes,
+  per-side padding/margin, justify/align, multi-line **wrap**, and
+  **absolute** positioning.
+- **Widgets** — Box, Text/label, single-line Input (cursor editing,
+  viewport scrolling), List (scrolling window, keyboard + mouse),
+  Progress bar (draggable), word-wrapping text, focus rings.
+- **Reactive** — `Signal[T]` with version tracking and a `Tracker`
+  for render-on-dirty frames; no scheduler, effects land on the next
+  frame callback.
+- **App facade** — `new_app(scene)` + `on_key` / `on_mouse` /
+  `on_resize` / `dirty_check` hooks + blocking `run()`, with
+  `hit_test` picking over the last laid-out tree.
+- **Proven in CI** — unit tests, a tmux runtime smoke test, and a
+  generated-docs drift check on every push; the frame pipeline
+  benchmarks at ~17k fps (80×24) on modest hardware.
 
 ## Quick start
 
@@ -27,7 +46,7 @@ Build V from source first (no usable `v` package on Termux; see
 v run .                                     # interactive demo
 v -o hello examples/hello && ./hello        # static-text example
 v -o counter examples/counter && ./counter  # Signal + Tracker example
-v -prod -o bench examples/bench && ./bench    # frame-pipeline benchmark
+v -prod -o bench examples/bench && ./bench  # frame-pipeline benchmark
 v test ./vtui
 ```
 
@@ -41,7 +60,52 @@ v -cc clang -d use_bundled_libgc -o v_tui .
 ```
 
 Exit with `q` or `Esc` depending on the example (Tab cycles focus in
-the main demo).
+the main demo; mouse click/wheel/drag work wherever widgets support
+them).
+
+## Usage
+
+```v
+import term.ui as tui
+import v_tui.vtui
+
+struct St {
+mut:
+	count   vtui.Signal[int]
+	tracker vtui.Tracker
+}
+
+fn build(st &St) vtui.Node {
+	return vtui.box(vtui.Layout{
+		direction: .column
+		padding:   1
+		gap:       1
+	}, tui.Color{r: 63, g: 81, b: 181}, [
+		vtui.text_node('Counter'),
+		vtui.text_node('count = ${st.count.get()}'),
+		vtui.text_node('press + or Up'),
+	])
+}
+
+fn main() {
+	mut st := &St{count: vtui.signal(0), tracker: vtui.new_tracker()}
+	mut app := vtui.new_app(fn [st] () vtui.Node { return build(st) })
+	app.on_key = fn [mut st] (e &tui.Event) bool {
+		if e.code == .up || e.code == .plus {
+			st.count.set(st.count.get() + 1)
+		}
+		return false // false: App default (Esc/q) + dirty via Signal
+	}
+	app.dirty_check = fn [st] () bool {
+		return vtui.watch(mut st.tracker, 'count', &st.count)
+	}
+	app.run()!
+}
+```
+
+Note the capture lists (`fn [st]`, `fn [mut st]`): V closures capture
+by copy, so callbacks capture a **pointer** to your state struct —
+see `examples/counter` for the full working version.
 
 ## Using as a dependency
 
@@ -50,36 +114,30 @@ v install --git https://github.com/MinatoAka/v-tui
 ```
 
 This installs the `v_tui` module; the library itself is its `vtui`
-submodule, imported as:
-
-```v
-import v_tui.vtui
-```
-
-(verified end-to-end from an external project). See
-`examples/counter` for a complete consumer program.
+submodule, imported as `import v_tui.vtui` (verified end-to-end from
+an external project).
 
 ## Documentation
 
-API details live in the doc comments — generate them with:
-
-```bash
-v doc ./vtui
-```
-
-The reference summary in [docs/api.md](docs/api.md) is generated from
-those doc comments by `docs/generate_docs.v` (CI fails when it
-drifts) — do not edit it by hand; edit the comments instead.
-
-Start with `App` (`vtui/app.v`), then `CellBuffer`/`diff_cells`
-(`vtui/cellbuffer.v`), `Node`/`Layout` (`vtui/layout.v`), the widgets
-(`vtui/widgets.v`), and `Signal`/`Tracker` (`vtui/reactive.v`).
-Runnable usage: `examples/hello` (raw buffer) and `examples/counter`
-(App facade). Changes are recorded in [CHANGELOG.md](CHANGELOG.md).
+- [docs/api.md](docs/api.md) — API reference, **generated** from the
+  doc comments by `docs/generate_docs.v`; CI fails when it drifts.
+  Do not edit it by hand — edit the comments in `vtui/*.v` instead.
+- `v doc ./vtui` — the same doc comments, rendered locally.
+- [CHANGELOG.md](CHANGELOG.md) — release history.
 
 ## Architecture
 
-L0 `term.ui` primitives (all drawing calls isolated in
-`draw_changes`) → L1 CellBuffer + diff renderer → L2 flex-lite layout
-→ L3 reactive Signal → L4 widgets, driven by the App facade loop
-(layout → paint → diff → flush; resize = full repaint).
+| Layer | Contents |
+|-------|----------|
+| L0 | `term.ui` primitives — drawing calls isolated in `draw_changes` |
+| L1 | `CellBuffer` + diff renderer, grapheme-aware cells |
+| L2 | Flex-lite layout: row/column, grow, gap, wrap, absolute |
+| L3 | `Signal[T]` + `Tracker` (render-on-dirty) |
+| L4 | Widgets: Box, Text, Input, List, Progress |
+
+The App facade ties it together: layout → paint → diff → flush,
+repainting fully on resize.
+
+## License
+
+MIT — see [LICENSE](LICENSE).

@@ -8,6 +8,17 @@ the API is not stable and may change between versions.
 
 _(nothing yet)_
 
+## [0.10.0] - 2026-12-30
+
+- Unicode graphemes (breaking): `Cell.ch` is now a grapheme cluster
+  string instead of a single rune. New `split_graphemes`/`grapheme_width`
+  give correct widths for combining sequences (marks are preserved,
+  not dropped), ZWJ emoji chains, VS16 emoji presentation,
+  skin-tone modifiers, and regional-indicator flag pairs.
+- Mouse drag in the demo: `mouse_drag` selects list rows under the
+  pointer and drags the progress bar to set its ratio (progress nodes
+  carry id `progress`).
+
 ## [0.9.0] - 2026-12-30
 
 - Layout absolute positioning: `Layout.absolute` with `offset_x`/
@@ -34,14 +45,10 @@ _(nothing yet)_
 
 ## [0.7.0] - 2026-12-30
 
-- Unicode graphemes (breaking): `Cell.ch` is now a grapheme cluster
-  string instead of a single rune. New `split_graphemes`/`grapheme_width`
-  give correct widths for combining sequences (marks are preserved,
-  not dropped), ZWJ emoji chains, VS16 emoji presentation,
-  skin-tone modifiers, and regional-indicator flag pairs.
-- Mouse drag in the demo: `mouse_drag` selects list rows under the
-  pointer and drags the progress bar to set its ratio (progress nodes
-  carry id `progress`).
+- Renderer grapheme-lite joining: ZWJ emoji sequences keep only their
+  first glyph (2 columns), VS16 upgrades a preceding width-1 glyph to
+  wide, and skin-tone modifiers/variation selectors are width-0 in
+  `rune_width`. Combining marks remain skipped.
 
 ## [0.6.0] - 2026-12-30
 
