@@ -24,8 +24,17 @@ pub enum Align {
 	stretch
 }
 
+// sizing_min_content as a width/height value: size to the smallest
+// non-overflowing size (see min_content_size).
+pub const sizing_min_content = -2
+
+// sizing_max_content as a width/height value: size to the natural
+// single-line size (same as auto for containers, explicit for leaves).
+pub const sizing_max_content = -3
+
 // Layout holds one node's layout properties.
-// width/height are explicit when >= 0; -1 means auto (intrinsic size).
+// width/height are explicit when >= 0, sizing_min_content (-2) or
+// sizing_max_content (-3) keywords, or -1 for auto (intrinsic size).
 // width_pct/height_pct (>= 0) size the node as a percentage of the
 // parent's content box on that axis; ignored by natural_size (which
 // has no parent size) and by absolute sizing fallback order:
@@ -48,7 +57,10 @@ pub mut:
 	max_height int = -1
 	shrink     int
 	grow       int
-	gap        int
+	// aspect_ratio (width/height) derives the auto axis from the
+	// definite one (explicit or percent) when > 0; 0 disables it.
+	aspect_ratio f64
+	gap          int
 	// wrap breaks children into multiple lines when they exceed the
 	// container's main-axis size at layout time. natural_size stays
 	// single-line, so wrap takes effect when the container receives a
@@ -224,6 +236,94 @@ pub fn natural_size(node &Node) (int, int) {
 			h = main_sum + node.layout.pad_top() + node.layout.pad_bottom()
 		}
 	}
+	if node.layout.width == sizing_min_content {
+		mw, _ := min_content_size(node)
+		w = mw
+	}
+	if node.layout.height == sizing_min_content {
+		_, mh := min_content_size(node)
+		h = mh
+	}
+	if node.layout.width >= 0 {
+		w = node.layout.width
+	}
+	if node.layout.height >= 0 {
+		h = node.layout.height
+	}
+	if node.layout.aspect_ratio > 0 {
+		if node.layout.width >= 0 && node.layout.height < 0 {
+			h = int(f64(w) / node.layout.aspect_ratio + 0.5)
+		} else if node.layout.height >= 0 && node.layout.width < 0 {
+			w = int(f64(h) * node.layout.aspect_ratio + 0.5)
+		}
+	}
+	w = clamp_size(w, node.layout.min_width, node.layout.max_width)
+	h = clamp_size(h, node.layout.min_height, node.layout.max_height)
+	return w, h
+}
+
+// min_content_size measures the smallest non-overflowing size: text
+// leaves take their longest word, other leaves their intrinsic size,
+// containers combine children's min-content sizes (single line, plus
+// gap and padding). Absolute children are excluded, as in
+// natural_size. Explicit width/height override per axis; min/max
+// clamps apply last.
+pub fn min_content_size(node &Node) (int, int) {
+	mut w := 0
+	mut h := 0
+	if node.children.len == 0 {
+		if node.text.len > 0 {
+			mut longest := 0
+			for word in node.text.split(' ') {
+				mut ww := 0
+				for g in split_graphemes(word) {
+					ww += grapheme_width(g)
+				}
+				if ww > longest {
+					longest = ww
+				}
+			}
+			w = longest
+			h = 1
+		} else {
+			w = node.intrinsic_width
+			h = node.intrinsic_height
+		}
+	} else {
+		mut main_sum := 0
+		mut cross_max := 0
+		mut flow_count := 0
+		for child in node.children {
+			if child.layout.absolute {
+				continue
+			}
+			flow_count++
+			cw, ch := min_content_size(child)
+			ow := cw + child.layout.mar_left() + child.layout.mar_right()
+			oh := ch + child.layout.mar_top() + child.layout.mar_bottom()
+			if node.layout.direction == .row {
+				main_sum += ow
+				if oh > cross_max {
+					cross_max = oh
+				}
+			} else {
+				main_sum += oh
+				if ow > cross_max {
+					cross_max = ow
+				}
+			}
+		}
+		if flow_count > 1 {
+			main_sum += clamp_nonneg(node.layout.gap) * (flow_count - 1)
+		}
+		if node.layout.direction == .row {
+			w = main_sum + node.layout.pad_left() + node.layout.pad_right()
+			h = cross_max + node.layout.pad_top() + node.layout.pad_bottom()
+		} else {
+			w = cross_max + node.layout.pad_left() + node.layout.pad_right()
+			h = main_sum + node.layout.pad_top() + node.layout.pad_bottom()
+		}
+	}
 	if node.layout.width >= 0 {
 		w = node.layout.width
 	}
@@ -299,15 +399,32 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 		max_main := if is_row { child.layout.max_width } else { child.layout.max_height }
 		min_cross := if is_row { child.layout.min_height } else { child.layout.min_width }
 		max_cross := if is_row { child.layout.max_height } else { child.layout.max_width }
-		bm := if pct_main >= 0 {
+		kw_main := if is_row { child.layout.width } else { child.layout.height }
+		kw_cross := if is_row { child.layout.height } else { child.layout.width }
+		mut bm := if pct_main >= 0 {
 			clamp_size(content_main * pct_main / 100, min_main, max_main)
+		} else if kw_main == sizing_min_content {
+			mcw, mch := min_content_size(child)
+			if is_row { mcw } else { mch }
 		} else {
 			nat_main
 		}
-		bc := if pct_cross >= 0 {
+		mut bc := if pct_cross >= 0 {
 			clamp_size(content_cross * pct_cross / 100, min_cross, max_cross)
+		} else if kw_cross == sizing_min_content {
+			mcw2, mch2 := min_content_size(child)
+			if is_row { mch2 } else { mcw2 }
 		} else {
 			nat_cross
+		}
+		if child.layout.aspect_ratio > 0 {
+			main_def := kw_main >= 0 || pct_main >= 0
+			cross_def := kw_cross >= 0 || pct_cross >= 0
+			if main_def && !cross_def {
+				bc = clamp_size(int(f64(bm) / child.layout.aspect_ratio + 0.5), min_cross, max_cross)
+			} else if cross_def && !main_def {
+				bm = clamp_size(int(f64(bc) * child.layout.aspect_ratio + 0.5), min_main, max_main)
+			}
 		}
 		base_main << bm
 		base_cross << bc
@@ -536,8 +653,19 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 		} else {
 			naturals_h[i]
 		}
-		aw := clamp_size(aw_raw, child.layout.min_width, child.layout.max_width)
-		ah := clamp_size(ah_raw, child.layout.min_height, child.layout.max_height)
+		mut awr := aw_raw
+		mut ahr := ah_raw
+		if child.layout.aspect_ratio > 0 {
+			w_def := child.layout.width >= 0 || child.layout.width_pct >= 0
+			h_def := child.layout.height >= 0 || child.layout.height_pct >= 0
+			if w_def && !h_def {
+				ahr = int(f64(awr) / child.layout.aspect_ratio + 0.5)
+			} else if h_def && !w_def {
+				awr = int(f64(ahr) * child.layout.aspect_ratio + 0.5)
+			}
+		}
+		aw := clamp_size(awr, child.layout.min_width, child.layout.max_width)
+		ah := clamp_size(ahr, child.layout.min_height, child.layout.max_height)
 		mut copy_child := child
 		layout_node(mut copy_child, content_x + child.layout.offset_x,
 			content_y + child.layout.offset_y, aw, ah)

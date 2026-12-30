@@ -11,6 +11,11 @@ the API is not stable and may change between versions.
   (floored at each child's min size), and `min_width`/`max_width`/
   `min_height`/`max_height` clamps (min wins over max). All default
   to no-ops, so existing layouts are unchanged.
+- Layout sizing completeness: `aspect_ratio` derives the auto axis
+  from the definite one (explicit or percent), and min/max-content
+  keywords (`sizing_min_content`/`sizing_max_content` as width/height
+  values, with `min_content_size` measuring the smallest
+  non-overflowing size — longest word for text leaves).
 
 ## [0.12.0] - 2026-12-30
 

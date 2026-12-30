@@ -515,6 +515,77 @@ fn test_absolute_pct_size() {
 	assert root.children[0].w == 5 && root.children[0].h == 5
 }
 
+fn test_aspect_ratio_from_explicit_width() {
+	mut child := leaf_node(0, 0)
+	child.layout.width = 10
+	child.layout.aspect_ratio = 2.0
+	mut root := container_node(Layout{ direction: .row }, [child])
+	layout_root(mut root, 20, 10)
+	assert root.children[0].w == 10 && root.children[0].h == 5
+}
+
+fn test_aspect_ratio_from_pct_height() {
+	mut child := leaf_node(0, 0)
+	child.layout.height_pct = 50
+	child.layout.aspect_ratio = 2.0
+	mut root := container_node(Layout{ direction: .row }, [child])
+	layout_root(mut root, 20, 10)
+	// cross definite 5 -> width = 5*2 = 10.
+	assert root.children[0].h == 5 && root.children[0].w == 10
+}
+
+fn test_aspect_ratio_ignored_when_both_definite() {
+	mut child := leaf_node(0, 0)
+	child.layout.width = 10
+	child.layout.height = 3
+	child.layout.aspect_ratio = 2.0
+	mut root := container_node(Layout{ direction: .row }, [child])
+	layout_root(mut root, 20, 10)
+	assert root.children[0].w == 10 && root.children[0].h == 3
+}
+
+fn test_aspect_ratio_in_natural_size() {
+	mut leaf := leaf_node(0, 0)
+	leaf.layout.width = 6
+	leaf.layout.aspect_ratio = 3.0
+	w, h := natural_size(leaf)
+	assert w == 6 && h == 2
+}
+
+fn test_min_content_text_is_longest_word() {
+	mut child := text_node('hello world foo')
+	child.layout.width = sizing_min_content
+	mut root := container_node(Layout{ direction: .row }, [child])
+	layout_root(mut root, 50, 5)
+	assert root.children[0].w == 5
+}
+
+fn test_max_content_text_is_natural_width() {
+	mut child := text_node('hello world foo')
+	child.layout.width = sizing_max_content
+	mut root := container_node(Layout{ direction: .row }, [child])
+	layout_root(mut root, 50, 5)
+	assert root.children[0].w == 15
+}
+
+fn test_min_content_container_takes_max_child() {
+	mut inner := container_node(Layout{ direction: .column }, [
+		text_node('aa bb'),
+		text_node('cccc'),
+	])
+	inner.layout.width = sizing_min_content
+	mut root := container_node(Layout{ direction: .row }, [inner])
+	layout_root(mut root, 50, 10)
+	// min-content width = max(longest words 2, 4) = 4.
+	assert root.children[0].w == 4
+}
+
+fn test_min_content_size_direct() {
+	n := text_node('aa bbbb cc')
+	w, h := min_content_size(n)
+	assert w == 4 && h == 1
+}
+
 fn test_natural_size_ignores_wrap() {
 	root := container_node(Layout{
 		direction: .row

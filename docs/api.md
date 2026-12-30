@@ -273,22 +273,36 @@ stretch
 }
 ```
 
-### `pub struct Layout`
+### `pub const sizing_min_content = -2`
 
-Layout holds one node's layout properties.
-width/height are explicit when >= 0; -1 means auto (intrinsic size).
-width_pct/height_pct (>= 0) size the node as a percentage of the
-parent's content box on that axis; ignored by natural_size (which
-has no parent size) and by absolute sizing fallback order:
-explicit > percent > natural. min_* (default 0) and max_* (-1 =
-none) clamp the resolved size on each axis (min wins over max).
-shrink is the flex-shrink weight used when a line overflows.
-padding/margin are uniform defaults; the per-side fields override
-them on their side when >= 0 (-1 means "use the uniform value").
-gap is the spacing between consecutive children along the main axis.
+sizing_min_content as a width/height value: size to the smallest
+non-overflowing size (see min_content_size).
 
 ```v
-pub struct Layout {
+pub const sizing_min_content = -2
+
+// sizing_max_content as a width/height value: size to the natural
+// single-line size (same as auto for containers, explicit for leaves).
+pub const sizing_max_content = -3
+
+// Layout holds one node's layout properties.
+// width/height are explicit when >= 0, sizing_min_content (-2) or
+// sizing_max_content (-3) keywords, or -1 for auto (intrinsic size).
+// width_pct/height_pct (>= 0) size the node as a percentage of the
+// parent's content box on that axis; ignored by natural_size (which
+// has no parent size) and by absolute sizing fallback order:
+// explicit > percent > natural. min_* (default 0) and max_* (-1 =
+// none) clamp the resolved size on each axis (min wins over max).
+// shrink is the flex-shrink weight used when a line overflows.
+// padding/margin are uniform defaults; the per-side fields override
+// them on their side when >= 0 (-1 means "use the uniform value").
+// gap is the spacing between consecutive children along the main axis.
+pub struct Layout
+```
+
+### `pub mut:`
+
+```v
 pub mut:
 direction  Direction = .column
 width      int       = -1
@@ -301,7 +315,10 @@ min_height int
 max_height int = -1
 shrink     int
 grow       int
-gap        int
+// aspect_ratio (width/height) derives the auto axis from the
+// definite one (explicit or percent) when > 0; 0 disables it.
+aspect_ratio f64
+gap          int
 // wrap breaks children into multiple lines when they exceed the
 // container's main-axis size at layout time. natural_size stays
 // single-line, so wrap takes effect when the container receives a
@@ -327,16 +344,16 @@ margin_left    int     = -1
 justify        Justify = .start
 align          Align   = .start
 }
+
+// Node is a layout-tree node: a container (has children) or a leaf
+// (intrinsic size). x/y/w/h is the laid-out rect (absolute).
+// text/bg/paint_bg are a simple paint payload for examples & early widgets.
+pub struct Node
 ```
 
-### `pub struct Node`
-
-Node is a layout-tree node: a container (has children) or a leaf
-(intrinsic size). x/y/w/h is the laid-out rect (absolute).
-text/bg/paint_bg are a simple paint payload for examples & early widgets.
+### `pub mut:`
 
 ```v
-pub struct Node {
 pub mut:
 layout           Layout
 intrinsic_width  int
@@ -354,11 +371,10 @@ paint_bg         bool
 // ring draws a focus border around the node's rect when painted.
 ring bool
 }
+
+// leaf_node creates a leaf node with intrinsic size width×height.
+pub fn leaf_node(width int, height int) Node
 ```
-
-### `pub fn leaf_node(width int, height int) Node`
-
-leaf_node creates a leaf node with intrinsic size width×height.
 
 ### `pub fn text_node(text string) Node`
 
@@ -392,6 +408,15 @@ pad_top returns the effective top padding (per-side wins over uniform).
 natural_size measures a node's natural size: leaves from their
 intrinsic size, containers from the sum/max of children (+ padding);
 explicit sizes override the measured result.
+
+### `pub fn min_content_size(node &Node) (int, int)`
+
+min_content_size measures the smallest non-overflowing size: text
+leaves take their longest word, other leaves their intrinsic size,
+containers combine children's min-content sizes (single line, plus
+gap and padding). Absolute children are excluded, as in
+natural_size. Explicit width/height override per axis; min/max
+clamps apply last.
 
 ### `pub fn layout_root(mut root Node, width int, height int)`
 
