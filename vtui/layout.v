@@ -26,16 +26,29 @@ pub enum Align {
 
 // Layout holds one node's layout properties.
 // width/height are explicit when >= 0; -1 means auto (intrinsic size).
+// width_pct/height_pct (>= 0) size the node as a percentage of the
+// parent's content box on that axis; ignored by natural_size (which
+// has no parent size) and by absolute sizing fallback order:
+// explicit > percent > natural. min_* (default 0) and max_* (-1 =
+// none) clamp the resolved size on each axis (min wins over max).
+// shrink is the flex-shrink weight used when a line overflows.
 // padding/margin are uniform defaults; the per-side fields override
 // them on their side when >= 0 (-1 means "use the uniform value").
 // gap is the spacing between consecutive children along the main axis.
 pub struct Layout {
 pub mut:
-	direction Direction = .column
-	width     int       = -1
-	height    int       = -1
-	grow      int
-	gap       int
+	direction  Direction = .column
+	width      int       = -1
+	height     int       = -1
+	width_pct  int       = -1
+	height_pct int       = -1
+	min_width  int
+	max_width  int = -1
+	min_height int
+	max_height int = -1
+	shrink     int
+	grow       int
+	gap        int
 	// wrap breaks children into multiple lines when they exceed the
 	// container's main-axis size at layout time. natural_size stays
 	// single-line, so wrap takes effect when the container receives a
@@ -118,6 +131,18 @@ fn clamp_nonneg(v int) int {
 	return if v < 0 { 0 } else { v }
 }
 
+// clamp_size applies max then min (min wins), with maxv < 0 = unbounded.
+fn clamp_size(v int, minv int, maxv int) int {
+	mut r := v
+	if maxv >= 0 && r > maxv {
+		r = maxv
+	}
+	if r < minv {
+		r = minv
+	}
+	return r
+}
+
 fn side_or(side int, uniform int) int {
 	if side >= 0 {
 		return side
@@ -167,10 +192,12 @@ pub fn natural_size(node &Node) (int, int) {
 	if node.children.len > 0 {
 		mut main_sum := 0
 		mut cross_max := 0
+		mut flow_count := 0
 		for child in node.children {
 			if child.layout.absolute {
 				continue
 			}
+			flow_count++
 			cw, ch := natural_size(child)
 			ow := cw + child.layout.mar_left() + child.layout.mar_right()
 			oh := ch + child.layout.mar_top() + child.layout.mar_bottom()
@@ -186,8 +213,8 @@ pub fn natural_size(node &Node) (int, int) {
 				}
 			}
 		}
-		if node.children.len > 1 {
-			main_sum += clamp_nonneg(node.layout.gap) * (node.children.len - 1)
+		if flow_count > 1 {
+			main_sum += clamp_nonneg(node.layout.gap) * (flow_count - 1)
 		}
 		if node.layout.direction == .row {
 			w = main_sum + node.layout.pad_left() + node.layout.pad_right()
@@ -203,6 +230,8 @@ pub fn natural_size(node &Node) (int, int) {
 	if node.layout.height >= 0 {
 		h = node.layout.height
 	}
+	w = clamp_size(w, node.layout.min_width, node.layout.max_width)
+	h = clamp_size(h, node.layout.min_height, node.layout.max_height)
 	return w, h
 }
 
@@ -254,12 +283,34 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 		naturals_h << ch
 	}
 
-	// Outer (natural + margins) sizes per child.
+	// Base sizes per child: natural, overridden by percent-of-content
+	// on each axis when set (then clamped by min/max). Outer sizes add
+	// margins on top of the bases.
+	mut base_main := []int{}
+	mut base_cross := []int{}
 	mut outer_main := []int{}
 	mut outer_cross := []int{}
 	for i, child in node.children {
 		nat_main := if is_row { naturals_w[i] } else { naturals_h[i] }
 		nat_cross := if is_row { naturals_h[i] } else { naturals_w[i] }
+		pct_main := if is_row { child.layout.width_pct } else { child.layout.height_pct }
+		pct_cross := if is_row { child.layout.height_pct } else { child.layout.width_pct }
+		min_main := if is_row { child.layout.min_width } else { child.layout.min_height }
+		max_main := if is_row { child.layout.max_width } else { child.layout.max_height }
+		min_cross := if is_row { child.layout.min_height } else { child.layout.min_width }
+		max_cross := if is_row { child.layout.max_height } else { child.layout.max_width }
+		bm := if pct_main >= 0 {
+			clamp_size(content_main * pct_main / 100, min_main, max_main)
+		} else {
+			nat_main
+		}
+		bc := if pct_cross >= 0 {
+			clamp_size(content_cross * pct_cross / 100, min_cross, max_cross)
+		} else {
+			nat_cross
+		}
+		base_main << bm
+		base_cross << bc
 		main_margins := if is_row {
 			child.layout.mar_left() + child.layout.mar_right()
 		} else {
@@ -270,8 +321,8 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 		} else {
 			child.layout.mar_left() + child.layout.mar_right()
 		}
-		outer_main << nat_main + main_margins
-		outer_cross << nat_cross + cross_margins
+		outer_main << bm + main_margins
+		outer_cross << bc + cross_margins
 	}
 
 	// Partition flow vs absolute children.
@@ -311,10 +362,7 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 		lines << flow_idx.clone()
 	}
 
-	mut main_sizes := []int{len: node.children.len}
-	for i in 0 .. node.children.len {
-		main_sizes[i] = if is_row { naturals_w[i] } else { naturals_h[i] }
-	}
+	mut main_sizes := base_main.clone()
 
 	// Per line: distribute leftover main-axis space (grow first, then
 	// justify) and measure the line's cross size. Without wrap there is
@@ -324,11 +372,15 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 	for line in lines {
 		mut used := 0
 		mut total_grow := 0
+		mut total_shrink := 0
 		mut cross_max := 0
 		for idx in line {
 			used += outer_main[idx]
 			if node.children[idx].layout.grow > 0 {
 				total_grow += node.children[idx].layout.grow
+			}
+			if node.children[idx].layout.shrink > 0 {
+				total_shrink += node.children[idx].layout.shrink
 			}
 			if outer_cross[idx] > cross_max {
 				cross_max = outer_cross[idx]
@@ -339,7 +391,54 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 		}
 		leftover := content_main - used
 		mut justify_offset := 0
-		if leftover > 0 && total_grow > 0 {
+		if leftover < 0 && total_shrink > 0 {
+			// Overflow: shrink proportionally, never below each
+			// child's min size on the main axis.
+			mut deficit := -leftover
+			mut removed := 0
+			for idx in line {
+				sh := node.children[idx].layout.shrink
+				if sh > 0 {
+					floor_i := if is_row {
+						node.children[idx].layout.min_width
+					} else {
+						node.children[idx].layout.min_height
+					}
+					planned := deficit * sh / total_shrink
+					mut can := main_sizes[idx] - floor_i
+					if can < 0 {
+						can = 0
+					}
+					red := if planned > can { can } else { planned }
+					main_sizes[idx] -= red
+					removed += red
+				}
+			}
+			mut rem := deficit - removed
+			mut guard := 0
+			for rem > 0 && guard < 10000 {
+				mut progressed := false
+				for idx in line {
+					if rem <= 0 {
+						break
+					}
+					floor_i := if is_row {
+						node.children[idx].layout.min_width
+					} else {
+						node.children[idx].layout.min_height
+					}
+					if node.children[idx].layout.shrink > 0 && main_sizes[idx] > floor_i {
+						main_sizes[idx]--
+						rem--
+						progressed = true
+					}
+				}
+				if !progressed {
+					break
+				}
+				guard++
+			}
+		} else if leftover > 0 && total_grow > 0 {
 			mut distributed := 0
 			for idx in line {
 				if node.children[idx].layout.grow > 0 {
@@ -380,10 +479,10 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 			main_end := if is_row { child.layout.mar_right() } else { child.layout.mar_bottom() }
 			cross_start := if is_row { child.layout.mar_top() } else { child.layout.mar_left() }
 			cross_end := if is_row { child.layout.mar_bottom() } else { child.layout.mar_right() }
-			nat_cross := if is_row { naturals_h[i] } else { naturals_w[i] }
-			mut cross_size := nat_cross
+			mut cross_size := base_cross[i]
 			explicit_cross := if is_row { child.layout.height } else { child.layout.width }
-			if node.layout.align == .stretch && explicit_cross < 0 {
+			pct_cross := if is_row { child.layout.height_pct } else { child.layout.width_pct }
+			if node.layout.align == .stretch && explicit_cross < 0 && pct_cross < 0 {
 				cross_size = clamp_nonneg(line_cross - cross_start - cross_end)
 			}
 			mut cross_offset := cross_start
@@ -423,8 +522,22 @@ fn layout_node(mut node Node, x int, y int, w int, h int) {
 	// offsets, sized by explicit or natural size. Margins do not apply.
 	for i in abs_idx {
 		child := node.children[i]
-		aw := if child.layout.width >= 0 { child.layout.width } else { naturals_w[i] }
-		ah := if child.layout.height >= 0 { child.layout.height } else { naturals_h[i] }
+		aw_raw := if child.layout.width >= 0 {
+			child.layout.width
+		} else if child.layout.width_pct >= 0 {
+			content_w * child.layout.width_pct / 100
+		} else {
+			naturals_w[i]
+		}
+		ah_raw := if child.layout.height >= 0 {
+			child.layout.height
+		} else if child.layout.height_pct >= 0 {
+			content_h * child.layout.height_pct / 100
+		} else {
+			naturals_h[i]
+		}
+		aw := clamp_size(aw_raw, child.layout.min_width, child.layout.max_width)
+		ah := clamp_size(ah_raw, child.layout.min_height, child.layout.max_height)
 		mut copy_child := child
 		layout_node(mut copy_child, content_x + child.layout.offset_x,
 			content_y + child.layout.offset_y, aw, ah)

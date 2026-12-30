@@ -6,7 +6,11 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
-_(nothing yet)_
+- Layout sizing constraints: percent sizes (`width_pct`/`height_pct`
+  of the parent's content box), flex `shrink` weights for overflow
+  (floored at each child's min size), and `min_width`/`max_width`/
+  `min_height`/`max_height` clamps (min wins over max). All default
+  to no-ops, so existing layouts are unchanged.
 
 ## [0.12.0] - 2026-12-30
 

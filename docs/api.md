@@ -277,6 +277,12 @@ stretch
 
 Layout holds one node's layout properties.
 width/height are explicit when >= 0; -1 means auto (intrinsic size).
+width_pct/height_pct (>= 0) size the node as a percentage of the
+parent's content box on that axis; ignored by natural_size (which
+has no parent size) and by absolute sizing fallback order:
+explicit > percent > natural. min_* (default 0) and max_* (-1 =
+none) clamp the resolved size on each axis (min wins over max).
+shrink is the flex-shrink weight used when a line overflows.
 padding/margin are uniform defaults; the per-side fields override
 them on their side when >= 0 (-1 means "use the uniform value").
 gap is the spacing between consecutive children along the main axis.
@@ -284,11 +290,18 @@ gap is the spacing between consecutive children along the main axis.
 ```v
 pub struct Layout {
 pub mut:
-direction Direction = .column
-width     int       = -1
-height    int       = -1
-grow      int
-gap       int
+direction  Direction = .column
+width      int       = -1
+height     int       = -1
+width_pct  int       = -1
+height_pct int       = -1
+min_width  int
+max_width  int = -1
+min_height int
+max_height int = -1
+shrink     int
+grow       int
+gap        int
 // wrap breaks children into multiple lines when they exceed the
 // container's main-axis size at layout time. natural_size stays
 // single-line, so wrap takes effect when the container receives a

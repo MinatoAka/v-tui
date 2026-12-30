@@ -417,6 +417,104 @@ fn test_wrap_skips_absolute_children_in_packing() {
 	assert root.children[1].x == 0 && root.children[1].y == 0
 }
 
+fn test_width_pct_of_parent_content() {
+	mut child := leaf_node(2, 1)
+	child.layout.width_pct = 50
+	mut root := container_node(Layout{ direction: .row }, [child])
+	layout_root(mut root, 20, 5)
+	assert root.children[0].w == 10
+}
+
+fn test_height_pct_cross_axis() {
+	mut child := leaf_node(2, 1)
+	child.layout.height_pct = 50
+	mut root := container_node(Layout{ direction: .row }, [child])
+	layout_root(mut root, 20, 10)
+	assert root.children[0].h == 5
+}
+
+fn test_pct_respects_padding() {
+	mut child := leaf_node(2, 1)
+	child.layout.width_pct = 50
+	mut root := container_node(Layout{
+		direction: .row
+		padding:   2
+	}, [child])
+	layout_root(mut root, 20, 10)
+	// content width = 20-4=16; 50% = 8, starting at x=2.
+	assert root.children[0].w == 8 && root.children[0].x == 2
+}
+
+fn test_pct_ignored_by_natural_size() {
+	mut child := leaf_node(3, 1)
+	child.layout.width_pct = 50
+	w, _ := natural_size(child)
+	assert w == 3
+}
+
+fn test_shrink_distributes_overflow() {
+	mut a := leaf_node(8, 1)
+	a.layout.shrink = 1
+	mut b := leaf_node(8, 1)
+	b.layout.shrink = 1
+	mut root := container_node(Layout{ direction: .row }, [a, b])
+	layout_root(mut root, 10, 4)
+	// deficit 6 split evenly: each 8-3=5 wide.
+	assert root.children[0].w == 5
+	assert root.children[1].w == 5 && root.children[1].x == 5
+}
+
+fn test_shrink_respects_min_width() {
+	mut a := leaf_node(8, 1)
+	a.layout.shrink = 1
+	a.layout.min_width = 6
+	mut b := leaf_node(8, 1)
+	b.layout.shrink = 1
+	mut root := container_node(Layout{ direction: .row }, [a, b])
+	layout_root(mut root, 10, 4)
+	// planned shrink 3 each; a is floored at 6 (only 2 removed), so the
+	// remaining deficit 1 goes to b as well: 6 + 4 = 10 fits exactly.
+	assert root.children[0].w == 6
+	assert root.children[1].w == 4 && root.children[1].x == 6
+}
+
+fn test_no_shrink_keeps_overflow_without_shrinkers() {
+	mut root := container_node(Layout{ direction: .row }, [
+		leaf_node(8, 1),
+		leaf_node(8, 1),
+	])
+	layout_root(mut root, 10, 4)
+	assert root.children[0].w == 8
+	assert root.children[1].w == 8 && root.children[1].x == 8
+}
+
+fn test_min_max_clamp_natural_size() {
+	mut wide := leaf_node(10, 1)
+	wide.layout.max_width = 4
+	w, _ := natural_size(wide)
+	assert w == 4
+	mut narrow := leaf_node(2, 1)
+	narrow.layout.min_width = 5
+	w2, _ := natural_size(narrow)
+	assert w2 == 5
+	// min wins over max
+	mut both := leaf_node(3, 1)
+	both.layout.min_width = 6
+	both.layout.max_width = 4
+	w3, _ := natural_size(both)
+	assert w3 == 6
+}
+
+fn test_absolute_pct_size() {
+	mut abs := leaf_node(2, 2)
+	abs.layout.absolute = true
+	abs.layout.width_pct = 25
+	abs.layout.height_pct = 50
+	mut root := container_node(Layout{ direction: .column }, [abs])
+	layout_root(mut root, 20, 10)
+	assert root.children[0].w == 5 && root.children[0].h == 5
+}
+
 fn test_natural_size_ignores_wrap() {
 	root := container_node(Layout{
 		direction: .row
