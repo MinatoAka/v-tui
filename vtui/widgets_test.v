@@ -365,6 +365,75 @@ fn test_paint_node_applies_text_attributes() {
 	assert !b.get_cell(2, 0).italic
 }
 
+fn test_span_node_intrinsic_width_sums_graphemes() {
+	n := span_node([
+		Span{ text: 'ab' },
+		Span{ text: 'あc' },
+	])
+	assert n.intrinsic_width == 5
+	assert n.intrinsic_height == 1
+}
+
+fn test_paint_spans_styles_per_segment() {
+	red := tui.Color{ r: 255, g: 0, b: 0 }
+	blue := tui.Color{ r: 0, g: 0, b: 255 }
+	mut root := span_node([
+		Span{
+			text:   'ab'
+			fg:     red
+			has_fg: true
+			bold:   true
+		},
+		Span{
+			text:   'c'
+			bg:     blue
+			has_bg: true
+			italic: true
+		},
+	])
+	root.fg = tui.Color{ r: 255, g: 255, b: 255 }
+	layout_root(mut root, 10, 3)
+	mut b := new_cell_buffer(10, 3)
+	paint_node(mut b, root, tui.Color{})
+	assert b.get_cell(0, 0).ch == 'a' && b.get_cell(0, 0).fg == red && b.get_cell(0, 0).bold
+	assert b.get_cell(1, 0).ch == 'b' && b.get_cell(1, 0).fg == red
+	c := b.get_cell(2, 0)
+	assert c.ch == 'c' && c.bg == blue && c.italic && !c.bold
+	// span without has_fg inherits node fg
+	assert b.get_cell(2, 0).fg == tui.Color{ r: 255, g: 255, b: 255 }
+}
+
+fn test_paint_spans_node_attrs_are_additive() {
+	mut root := span_node([
+		Span{ text: 'x' },
+	])
+	root.underline = true
+	layout_root(mut root, 10, 3)
+	mut b := new_cell_buffer(10, 3)
+	paint_node(mut b, root, tui.Color{})
+	assert b.get_cell(0, 0).underline
+}
+
+fn test_text_align_center_and_right() {
+	mut centered := text_node('hi')
+	centered.text_align = .center
+	centered.layout.width = 10
+	mut root := box(Layout{ direction: .column }, tui.Color{}, [centered])
+	layout_root(mut root, 10, 3)
+	mut b := new_cell_buffer(10, 3)
+	paint_node(mut b, root, tui.Color{})
+	assert b.get_cell(4, 0).ch == 'h' && b.get_cell(5, 0).ch == 'i'
+
+	mut right := text_node('hi')
+	right.text_align = .right
+	right.layout.width = 10
+	mut root2 := box(Layout{ direction: .column }, tui.Color{}, [right])
+	layout_root(mut root2, 10, 3)
+	mut b2 := new_cell_buffer(10, 3)
+	paint_node(mut b2, root2, tui.Color{})
+	assert b2.get_cell(8, 0).ch == 'h' && b2.get_cell(9, 0).ch == 'i'
+}
+
 fn test_wrapped_text_empty_is_one_line() {
 	n := wrapped_text_node('', 5)
 	assert n.children.len == 1

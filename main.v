@@ -34,7 +34,15 @@ fn build_tree(st &DemoState) vtui.Node {
 		padding:   1
 		align:     .center
 	}, indigo, [
-		vtui.text_node('v-tui - demo App facade 你好'),
+		vtui.span_node([
+			vtui.Span{ text: 'v-tui - demo App facade ' },
+			vtui.Span{
+				text:   '你好'
+				fg:     tui.Color{ r: 255, g: 235, b: 150 }
+				has_fg: true
+				bold:   true
+			},
+		]),
 		badge,
 	])
 	input_title := if st.focus == 0 { 'Input *active*:' } else { 'Input:' }

@@ -305,24 +305,50 @@ pub const sizing_min_content = -2
 // single-line size (same as auto for containers, explicit for leaves).
 pub const sizing_max_content = -3
 
-// Layout holds one node's layout properties.
-// width/height are explicit when >= 0, sizing_min_content (-2) or
-// sizing_max_content (-3) keywords, or -1 for auto (intrinsic size).
-// width_pct/height_pct (>= 0) size the node as a percentage of the
-// parent's content box on that axis; ignored by natural_size (which
-// has no parent size) and by absolute sizing fallback order:
-// explicit > percent > natural. min_* (default 0) and max_* (-1 =
-// none) clamp the resolved size on each axis (min wins over max).
-// shrink is the flex-shrink weight used when a line overflows.
-// padding/margin are uniform defaults; the per-side fields override
-// them on their side when >= 0 (-1 means "use the uniform value").
-// gap is the spacing between consecutive children along the main axis.
-pub struct Layout
+// TextAlign is horizontal alignment of a node's text within its rect.
+pub enum TextAlign
 ```
 
-### `pub mut:`
+### `pub struct Span`
+
+Span is one styled run inside a node's spans payload. A span's fg/bg
+apply only when has_fg/has_bg are set; otherwise they inherit the
+node's colors. Span attributes are additive over the node's own.
 
 ```v
+pub struct Span {
+pub mut:
+text      string
+fg        tui.Color
+bg        tui.Color
+has_fg    bool
+has_bg    bool
+bold      bool
+dim       bool
+italic    bool
+underline bool
+inverse   bool
+strike    bool
+}
+```
+
+### `pub struct Layout`
+
+Layout holds one node's layout properties.
+width/height are explicit when >= 0, sizing_min_content (-2) or
+sizing_max_content (-3) keywords, or -1 for auto (intrinsic size).
+width_pct/height_pct (>= 0) size the node as a percentage of the
+parent's content box on that axis; ignored by natural_size (which
+has no parent size) and by absolute sizing fallback order:
+explicit > percent > natural. min_* (default 0) and max_* (-1 =
+none) clamp the resolved size on each axis (min wins over max).
+shrink is the flex-shrink weight used when a line overflows.
+padding/margin are uniform defaults; the per-side fields override
+them on their side when >= 0 (-1 means "use the uniform value").
+gap is the spacing between consecutive children along the main axis.
+
+```v
+pub struct Layout {
 pub mut:
 direction  Direction = .column
 width      int       = -1
@@ -364,16 +390,16 @@ margin_left    int     = -1
 justify        Justify = .start
 align          Align   = .start
 }
-
-// Node is a layout-tree node: a container (has children) or a leaf
-// (intrinsic size). x/y/w/h is the laid-out rect (absolute).
-// text/bg/paint_bg are a simple paint payload for examples & early widgets.
-pub struct Node
 ```
 
-### `pub mut:`
+### `pub struct Node`
+
+Node is a layout-tree node: a container (has children) or a leaf
+(intrinsic size). x/y/w/h is the laid-out rect (absolute).
+text/bg/paint_bg are a simple paint payload for examples & early widgets.
 
 ```v
+pub struct Node {
 pub mut:
 layout           Layout
 intrinsic_width  int
@@ -384,10 +410,14 @@ y                int
 w                int
 h                int
 text             string
-id               string
-fg               tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
-bg               tui.Color
-paint_bg         bool
+// spans, when non-empty, replaces `text` as the paint payload:
+// each span is painted left-to-right with its own style.
+spans      []Span
+text_align TextAlign = .left
+id         string
+fg         tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
+bg         tui.Color
+paint_bg   bool
 // ring draws a focus border around the node's rect when painted.
 ring bool
 // focusable marks the node as a tab stop for FocusState cycling
@@ -402,10 +432,11 @@ underline bool
 inverse   bool
 strike    bool
 }
-
-// leaf_node creates a leaf node with intrinsic size width×height.
-pub fn leaf_node(width int, height int) Node
 ```
+
+### `pub fn leaf_node(width int, height int) Node`
+
+leaf_node creates a leaf node with intrinsic size width×height.
 
 ### `pub fn text_node(text string) Node`
 
@@ -669,6 +700,11 @@ wrapped_text_node builds a column of text lines wrapped to `width`
 columns: greedy word wrap on spaces (runs of spaces collapse), with
 overlong words hard-broken by columns. Width <= 0 falls back to
 text_node.
+
+### `pub fn span_node(spans []Span) Node`
+
+span_node creates a leaf node painting styled spans left-to-right;
+its intrinsic width is the sum of the spans' grapheme widths.
 
 ### `pub fn paint_node(mut b CellBuffer, node &Node, inherited tui.Color)`
 

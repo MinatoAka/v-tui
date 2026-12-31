@@ -6,7 +6,10 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
-_(nothing yet)_
+- Text depth: styled spans (`Span` + `span_node`) — multiple
+  independently styled runs in one text node (per-span fg/bg with
+  inheritance, additive attributes), plus `text_align`
+  (left/center/right) honoured by `paint_node`.
 
 ## [0.14.0] - 2026-12-31
 

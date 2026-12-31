@@ -32,6 +32,31 @@ pub const sizing_min_content = -2
 // single-line size (same as auto for containers, explicit for leaves).
 pub const sizing_max_content = -3
 
+// TextAlign is horizontal alignment of a node's text within its rect.
+pub enum TextAlign {
+	left
+	center
+	right
+}
+
+// Span is one styled run inside a node's spans payload. A span's fg/bg
+// apply only when has_fg/has_bg are set; otherwise they inherit the
+// node's colors. Span attributes are additive over the node's own.
+pub struct Span {
+pub mut:
+	text      string
+	fg        tui.Color
+	bg        tui.Color
+	has_fg    bool
+	has_bg    bool
+	bold      bool
+	dim       bool
+	italic    bool
+	underline bool
+	inverse   bool
+	strike    bool
+}
+
 // Layout holds one node's layout properties.
 // width/height are explicit when >= 0, sizing_min_content (-2) or
 // sizing_max_content (-3) keywords, or -1 for auto (intrinsic size).
@@ -101,10 +126,14 @@ pub mut:
 	w                int
 	h                int
 	text             string
-	id               string
-	fg               tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
-	bg               tui.Color
-	paint_bg         bool
+	// spans, when non-empty, replaces `text` as the paint payload:
+	// each span is painted left-to-right with its own style.
+	spans      []Span
+	text_align TextAlign = .left
+	id         string
+	fg         tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
+	bg         tui.Color
+	paint_bg   bool
 	// ring draws a focus border around the node's rect when painted.
 	ring bool
 	// focusable marks the node as a tab stop for FocusState cycling

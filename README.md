@@ -13,7 +13,8 @@ primitives: you describe the interface as a tree of nodes, and the
 library handles layout, painting, and minimal diffs to the terminal —
 only changed cells are written each frame.
 
-MIT licensed · **Status: 0.14.0** (latest release) · Linux/Termux,
+MIT licensed · **Status: 0.15.0-dev** on `main` (0.14.0 is the latest
+release) · Linux/Termux,
 Windows verified in CI (see Platform support) ·
 API not stable yet (pre-1.0 V)
 
@@ -21,7 +22,8 @@ API not stable yet (pre-1.0 V)
 
 - **Renderer** — double-buffered cell diffing with run-grouping,
   full repaint on resize, grapheme-aware text: correct widths for
-  CJK, emoji (ZWJ sequences, skin tones, flags), and combining marks.
+  CJK, emoji (ZWJ sequences, skin tones, flags), and combining
+  marks, plus styled text spans and alignment.
 - **Layout** — flex-lite: row/column, `grow`, `gap`, explicit sizes,
   per-side padding/margin, justify/align, multi-line **wrap**, and
   **absolute** positioning.

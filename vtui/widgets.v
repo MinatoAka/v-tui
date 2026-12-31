@@ -502,6 +502,36 @@ pub fn wrapped_text_node(text string, width int) Node {
 	return container_node(Layout{ direction: .column }, nodes)
 }
 
+// span_node creates a leaf node painting styled spans left-to-right;
+// its intrinsic width is the sum of the spans' grapheme widths.
+pub fn span_node(spans []Span) Node {
+	mut w := 0
+	for s in spans {
+		w += str_width(s.text)
+	}
+	return Node{
+		intrinsic_width:  w
+		intrinsic_height: 1
+		spans:            spans
+	}
+}
+
+fn apply_text_attrs(mut b CellBuffer, x int, y int, width_cols int, bold bool, dim bool, italic bool, underline bool, inverse bool, strike bool) {
+	if !(bold || dim || italic || underline || inverse || strike) {
+		return
+	}
+	for k in 0 .. width_cols {
+		mut c := b.get_cell(x + k, y)
+		c.bold = bold
+		c.dim = dim
+		c.italic = italic
+		c.underline = underline
+		c.inverse = inverse
+		c.strike = strike
+		b.set_cell(x + k, y, c)
+	}
+}
+
 // paint_node draws a node and its descendants into the buffer; text
 // backgrounds inherit the nearest effective bg above them (from paint_bg).
 pub fn paint_node(mut b CellBuffer, node &Node, inherited tui.Color) {
@@ -513,25 +543,39 @@ pub fn paint_node(mut b CellBuffer, node &Node, inherited tui.Color) {
 			bg: node.bg
 		})
 	}
-	if node.text.len > 0 {
-		b.set_text(node.x, node.y, node.text, node.fg, effective)
-		if node.bold || node.dim || node.italic || node.underline || node.inverse || node.strike {
-			mut dx := 0
-			for g in split_graphemes(node.text) {
-				gw := grapheme_width(g)
-				for k in 0 .. gw {
-					mut c := b.get_cell(node.x + dx + k, node.y)
-					c.bold = node.bold
-					c.dim = node.dim
-					c.italic = node.italic
-					c.underline = node.underline
-					c.inverse = node.inverse
-					c.strike = node.strike
-					b.set_cell(node.x + dx + k, node.y, c)
-				}
-				dx += gw
-			}
+	mut total_w := 0
+	if node.spans.len > 0 {
+		for s in node.spans {
+			total_w += str_width(s.text)
 		}
+	} else {
+		total_w = str_width(node.text)
+	}
+	mut dx0 := 0
+	if node.text_align == .center {
+		dx0 = clamp_nonneg(node.w - total_w) / 2
+	} else if node.text_align == .right {
+		dx0 = clamp_nonneg(node.w - total_w)
+	}
+	if node.spans.len > 0 {
+		mut dx := dx0
+		for span in node.spans {
+			if span.text.len == 0 {
+				continue
+			}
+			sfg := if span.has_fg { span.fg } else { node.fg }
+			sbg := if span.has_bg { span.bg } else { effective }
+			b.set_text(node.x + dx, node.y, span.text, sfg, sbg)
+			apply_text_attrs(mut b, node.x + dx, node.y, str_width(span.text),
+				node.bold || span.bold, node.dim || span.dim,
+				node.italic || span.italic, node.underline || span.underline,
+				node.inverse || span.inverse, node.strike || span.strike)
+			dx += str_width(span.text)
+		}
+	} else if node.text.len > 0 {
+		b.set_text(node.x + dx0, node.y, node.text, node.fg, effective)
+		apply_text_attrs(mut b, node.x + dx0, node.y, total_w,
+			node.bold, node.dim, node.italic, node.underline, node.inverse, node.strike)
 	}
 	for child in node.children {
 		paint_node(mut b, child, effective)
