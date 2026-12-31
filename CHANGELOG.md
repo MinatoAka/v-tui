@@ -6,7 +6,11 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
-_(nothing yet)_
+- Content rendering: syntax-highlighted code blocks
+  (`code_block_node` with optional line numbers; comments, strings,
+  keywords, numbers, types) and a Markdown subset (`markdown_node`:
+  headings, bullets, fenced code, inline bold/italic/code, optional
+  column wrapping) built on styled spans.
 
 ## [0.15.1] - 2026-12-31
 

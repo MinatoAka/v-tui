@@ -264,6 +264,22 @@ Note: term.ui forwards coordinates raw to CUP (1-based, 0->1), so the
 buffer's 0-based coordinates must be +1 here. This is the sole L0
 drawing adapter; all primitive draw calls go through this function.
 
+## vtui/content.v
+
+### `pub fn code_block_node(code string, line_numbers bool) Node`
+
+code_block_node renders source code with simple syntax highlighting
+(comments, strings, keywords, numbers, types). With line_numbers it
+prefixes each line with its dim right-aligned number.
+
+### `pub fn markdown_node(md string, width int) Node`
+
+markdown_node renders a Markdown subset: ATX headings (`#` .. `######`,
+bold blue), fenced code blocks (``` lines omitted, contents tokenized
+like code_block_node), `- `/`* ` bullets, and inline **bold**, *italic*,
+and `code` spans. Other lines are paragraphs. With width > 0 lines
+hard-wrap by grapheme columns (no word-boundary search).
+
 ## vtui/layout.v
 
 ### `pub enum Direction`

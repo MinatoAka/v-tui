@@ -113,9 +113,7 @@ fn build_tree(st &DemoState) vtui.Node {
 		} else {
 			[
 				vtui.tabs_node(st.tabs),
-				vtui.text_node('About this demo'),
-				vtui.text_node('Tabbed content: switch with Left/Right.'),
-				vtui.text_node('Spinner in the header badge animates.'),
+				vtui.markdown_node('# About v-tui\n\n- **tabs** & spinner\n- `code_block_node` renders source', 34),
 			]
 		}),
 	])
