@@ -6,6 +6,11 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+- Spinner & Tabs widgets: `SpinnerState` (braille frames, `advance`/
+  `current`, `spinner_node`) and `TabsState` (wrap-around
+  Left/Right/h/l handling, clampable `set_selected`, `tabs_node`
+  strip with bold selected tab). The demo animates the spinner in
+  its header badge and switches Counter/About panels by tab.
 - Table widget: `table_node(headers, rows, col_widths)` — bold header,
   separator row, grapheme-safe cell truncation, auto column widths
   from the widest cell when not fixed.

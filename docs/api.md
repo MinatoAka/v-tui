@@ -658,6 +658,69 @@ fall back to the widest cell in that column. Cell text is truncated
 to its column width (grapheme-safe). Row entries shorter than the
 header are padded with empty cells; extra cells are ignored.
 
+### `pub struct SpinnerState`
+
+SpinnerState is a loading spinner's state: animation frame index into
+`frames` (empty means the default braille set) plus an active flag.
+
+```v
+pub struct SpinnerState {
+pub mut:
+frames []string
+frame  int
+active bool = true
+}
+```
+
+### `pub fn new_spinner() SpinnerState`
+
+new_spinner creates an active spinner at frame 0 with default frames.
+
+### `pub fn (s &SpinnerState) current() string`
+
+current returns the current frame symbol ('' when inactive).
+
+### `pub fn (mut s SpinnerState) advance() string`
+
+advance moves to the next frame and returns its symbol ('' when
+inactive, without moving).
+
+### `pub fn spinner_node(state &SpinnerState, label string) Node`
+
+spinner_node builds the spinner's text node ('<frame> <label>').
+Inactive spinners render just the label. Id 'spinner'.
+
+### `pub struct TabsState`
+
+TabsState is a tab strip's state: labels and the selected index.
+
+```v
+pub struct TabsState {
+pub mut:
+labels   []string
+selected int
+}
+```
+
+### `pub fn new_tabs_state(labels []string) TabsState`
+
+new_tabs_state creates a TabsState over labels, selected index 0.
+
+### `pub fn (mut s TabsState) handle_key(code tui.KeyCode) bool`
+
+handle_key moves the selection with Right/l and Left/h (wrapping).
+It returns true when the selection changed.
+
+### `pub fn (mut s TabsState) set_selected(i int) bool`
+
+set_selected clamps into range; returns true when it changed.
+
+### `pub fn tabs_node(state &TabsState) Node`
+
+tabs_node builds the tab strip row: the selected label is bold on
+indigo, others dim; each label node carries id 'tab:<index>'.
+The container is focusable with id 'tabs'.
+
 ### `pub struct ListState`
 
 ListState is the List widget's state: items and the selected index.

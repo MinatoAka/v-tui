@@ -9,14 +9,17 @@ import vtui
 
 struct DemoState {
 mut:
-	input     vtui.TextareaState
-	list      vtui.ListState
-	slider    vtui.SliderState
-	focus     int // 0=input, 1=list, 2=counter (synced from FocusState)
-	focus_mgr vtui.FocusState
-	count     vtui.Signal[int]
-	tracker   vtui.Tracker
-	scroll    vtui.ScrollState
+	input        vtui.TextareaState
+	list         vtui.ListState
+	slider       vtui.SliderState
+	focus        int // 0=input, 1=list, 2=counter (synced from FocusState)
+	focus_mgr    vtui.FocusState
+	count        vtui.Signal[int]
+	tracker      vtui.Tracker
+	scroll       vtui.ScrollState
+	tabs         vtui.TabsState
+	spinner      vtui.SpinnerState
+	spinner_tick int
 }
 
 const indigo = tui.Color{ r: 63, g: 81, b: 181 }
@@ -25,7 +28,7 @@ const blue = tui.Color{ r: 28, g: 60, b: 120 }
 const slate = tui.Color{ r: 50, g: 50, b: 64 }
 
 fn build_tree(st &DemoState) vtui.Node {
-	mut badge := vtui.text_node('v0.9')
+	mut badge := vtui.spinner_node(st.spinner, 'v0.9')
 	badge.layout.absolute = true
 	badge.layout.offset_x = 62
 	badge.layout.offset_y = 0
@@ -99,12 +102,22 @@ fn build_tree(st &DemoState) vtui.Node {
 			direction: .column
 			grow:      1
 			padding:   1
-		}, blue, [
-			vtui.text_node(counter_title),
-			count_node,
-			vtui.text_node('(Up/Down or +/-)'),
-			vtui.scrollbox_node(scroll_rows, 36, 4, st.scroll, 36, 10),
-		]),
+		}, blue, if st.tabs.selected == 0 {
+			[
+				vtui.tabs_node(st.tabs),
+				vtui.text_node(counter_title),
+				count_node,
+				vtui.text_node('(Up/Down or +/-, Left/Right tabs)'),
+				vtui.scrollbox_node(scroll_rows, 36, 4, st.scroll, 36, 10),
+			]
+		} else {
+			[
+				vtui.tabs_node(st.tabs),
+				vtui.text_node('About this demo'),
+				vtui.text_node('Tabbed content: switch with Left/Right.'),
+				vtui.text_node('Spinner in the header badge animates.'),
+			]
+		}),
 	])
 	left.children[0].ring = st.focus == 0
 	left.children[1].ring = st.focus == 1
@@ -155,8 +168,8 @@ fn demo_key(mut st &DemoState, mut app &vtui.App, e &tui.Event) bool {
 		if node := st.focus_mgr.handle_key(&app.last_root, e) {
 			match node.id {
 				'input' { st.focus = 0 }
-				'list' { st.focus = 1 }
-				'counter' { st.focus = 2 }
+				'list', 'slider' { st.focus = 1 }
+				'counter', 'tabs', 'scrollbox' { st.focus = 2 }
 				else {}
 			}
 			return true
@@ -193,6 +206,9 @@ fn demo_key(mut st &DemoState, mut app &vtui.App, e &tui.Event) bool {
 			}
 		}
 		else {
+			if e.code == .left || e.code == .right || e.code == .h || e.code == .l {
+				return st.tabs.handle_key(e.code)
+			}
 			// Counter: return false — the redraw is triggered by
 			// dirty_check->watch, not by on_key's dirty flag.
 			if e.code == .up || e.code == .plus {
@@ -230,6 +246,10 @@ fn demo_mouse(mut st &DemoState, app &vtui.App, e &tui.Event) bool {
 		return false
 	}
 	hit := vtui.hit_test(&app.last_root, e.x, e.y) or { return false }
+	if hit.id.len > 4 && hit.id[..4] == 'tab:' {
+		idx := hit.id[4..].int()
+		return st.tabs.set_selected(idx)
+	}
 	if hit.id == 'slider' {
 		return st.slider.handle_mouse(e, hit.x, hit.w)
 	}
@@ -251,6 +271,8 @@ fn main() {
 			cursor_col:  4
 		}
 		slider:  vtui.new_slider_state(0, 1, 0, 0.5)
+		tabs:    vtui.new_tabs_state(['Counter', 'About'])
+		spinner: vtui.new_spinner()
 		count:   vtui.signal(0)
 		tracker: vtui.new_tracker()
 		list:    vtui.new_list_state([
@@ -268,7 +290,18 @@ fn main() {
 	}
 	mut app := vtui.new_app(fn [st] () vtui.Node { return build_tree(st) })
 	app.on_key = fn [mut st, mut app] (e &tui.Event) bool { return demo_key(mut st, mut app, e) }
-	app.dirty_check = fn [st] () bool { return vtui.watch(mut st.tracker, 'count', &st.count) }
+	app.dirty_check = fn [mut st] () bool {
+		st.spinner_tick++
+		mut dirty := false
+		if st.spinner_tick % 3 == 0 {
+			st.spinner.advance()
+			dirty = true
+		}
+		if vtui.watch(mut st.tracker, 'count', &st.count) {
+			dirty = true
+		}
+		return dirty
+	}
 	app.mouse_enabled = true
 	app.on_mouse = fn [mut st, app] (e &tui.Event) bool { return demo_mouse(mut st, app, e) }
 	app.title = 'v-tui demo'

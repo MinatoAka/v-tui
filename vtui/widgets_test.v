@@ -782,6 +782,70 @@ fn test_table_missing_and_extra_cells() {
 	assert n.children[3].children.len == 2
 }
 
+fn test_spinner_advances_and_wraps() {
+	mut s := SpinnerState{ frames: ['a', 'b', 'c'] }
+	assert s.current() == 'a'
+	assert s.advance() == 'b'
+	assert s.advance() == 'c'
+	assert s.advance() == 'a'
+	assert s.frame == 0
+}
+
+fn test_spinner_inactive_is_empty() {
+	mut s := new_spinner()
+	s.active = false
+	assert s.current() == ''
+	assert s.advance() == ''
+	assert s.frame == 0
+}
+
+fn test_spinner_default_frames_node() {
+	s := new_spinner()
+	n := spinner_node(s, 'loading')
+	assert n.id == 'spinner'
+	assert n.text == '⠋ loading'
+	assert spinner_node(SpinnerState{ active: false }, 'done').text == 'done'
+}
+
+fn test_tabs_handle_key_wraps() {
+	mut t := new_tabs_state(['One', 'Two', 'Three'])
+	assert t.handle_key(.right)
+	assert t.selected == 1
+	assert t.handle_key(.l)
+	assert t.selected == 2
+	assert t.handle_key(.right)
+	assert t.selected == 0
+	assert t.handle_key(.left)
+	assert t.selected == 2
+	assert t.handle_key(.h)
+	assert t.selected == 1
+	assert !t.handle_key(.a)
+	assert t.selected == 1
+}
+
+fn test_tabs_set_selected_clamps() {
+	mut t := new_tabs_state(['a', 'b'])
+	assert t.set_selected(99)
+	assert t.selected == 1
+	assert !t.set_selected(99)
+	assert t.set_selected(-3)
+	assert t.selected == 0
+	mut empty := new_tabs_state([])
+	assert !empty.set_selected(0)
+	assert !empty.handle_key(.right)
+}
+
+fn test_tabs_node_marks_selected() {
+	t := TabsState{ labels: ['One', 'Two'], selected: 1 }
+	n := tabs_node(t)
+	assert n.id == 'tabs' && n.focusable
+	assert n.children.len == 2
+	assert n.children[1].bold && n.children[1].paint_bg
+	assert n.children[1].id == 'tab:1'
+	assert !n.children[0].bold
+	assert n.children[0].fg == tui.Color{ r: 170, g: 170, b: 170 }
+}
+
 fn test_wrapped_text_empty_is_one_line() {
 	n := wrapped_text_node('', 5)
 	assert n.children.len == 1

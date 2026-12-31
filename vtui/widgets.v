@@ -252,6 +252,148 @@ pub fn table_node(headers []string, rows [][]string, col_widths []int) Node {
 	return n
 }
 
+fn default_spinner_frames() []string {
+	return ['⠋', '⠙', '⠹', '⠸', '⠼', '⠴', '⠦', '⠧', '⠇', '⠏']
+}
+
+// SpinnerState is a loading spinner's state: animation frame index into
+// `frames` (empty means the default braille set) plus an active flag.
+pub struct SpinnerState {
+pub mut:
+	frames []string
+	frame  int
+	active bool = true
+}
+
+// new_spinner creates an active spinner at frame 0 with default frames.
+pub fn new_spinner() SpinnerState {
+	return SpinnerState{
+		frames: default_spinner_frames()
+	}
+}
+
+fn (s &SpinnerState) spinner_frames() []string {
+	return if s.frames.len > 0 { s.frames } else { default_spinner_frames() }
+}
+
+// current returns the current frame symbol ('' when inactive).
+pub fn (s &SpinnerState) current() string {
+	if !s.active {
+		return ''
+	}
+	frames := s.spinner_frames()
+	if frames.len == 0 {
+		return ''
+	}
+	return frames[s.frame % frames.len]
+}
+
+// advance moves to the next frame and returns its symbol ('' when
+// inactive, without moving).
+pub fn (mut s SpinnerState) advance() string {
+	if !s.active {
+		return ''
+	}
+	frames := s.spinner_frames()
+	if frames.len == 0 {
+		return ''
+	}
+	s.frame = (s.frame + 1) % frames.len
+	return frames[s.frame]
+}
+
+// spinner_node builds the spinner's text node ('<frame> <label>').
+// Inactive spinners render just the label. Id 'spinner'.
+pub fn spinner_node(state &SpinnerState, label string) Node {
+	sym := state.current()
+	mut text := label
+	if sym.len > 0 {
+		text = sym + ' ' + label
+	}
+	mut n := text_node(text)
+	n.id = 'spinner'
+	return n
+}
+
+// TabsState is a tab strip's state: labels and the selected index.
+pub struct TabsState {
+pub mut:
+	labels   []string
+	selected int
+}
+
+// new_tabs_state creates a TabsState over labels, selected index 0.
+pub fn new_tabs_state(labels []string) TabsState {
+	return TabsState{
+		labels:   labels
+		selected: 0
+	}
+}
+
+// handle_key moves the selection with Right/l and Left/h (wrapping).
+// It returns true when the selection changed.
+pub fn (mut s TabsState) handle_key(code tui.KeyCode) bool {
+	if s.labels.len == 0 {
+		return false
+	}
+	old := s.selected
+	match code {
+		.right, .l {
+			s.selected = (s.selected + 1) % s.labels.len
+		}
+		.left, .h {
+			s.selected = (s.selected - 1 + s.labels.len) % s.labels.len
+		}
+		else {
+			return false
+		}
+	}
+	return s.selected != old
+}
+
+// set_selected clamps into range; returns true when it changed.
+pub fn (mut s TabsState) set_selected(i int) bool {
+	if s.labels.len == 0 {
+		return false
+	}
+	mut v := i
+	if v < 0 {
+		v = 0
+	}
+	if v > s.labels.len - 1 {
+		v = s.labels.len - 1
+	}
+	changed := v != s.selected
+	s.selected = v
+	return changed
+}
+
+// tabs_node builds the tab strip row: the selected label is bold on
+// indigo, others dim; each label node carries id 'tab:<index>'.
+// The container is focusable with id 'tabs'.
+pub fn tabs_node(state &TabsState) Node {
+	mut cells := []Node{}
+	for i, label in state.labels {
+		mut cell := text_node(label)
+		cell.id = 'tab:${i}'
+		if i == state.selected {
+			cell.bg = tui.Color{ r: 63, g: 81, b: 181 }
+			cell.paint_bg = true
+			cell.bold = true
+		} else {
+			cell.fg = tui.Color{ r: 170, g: 170, b: 170 }
+		}
+		cells << cell
+	}
+	mut n := container_node(Layout{
+		direction: .row
+		gap:       1
+	}, cells)
+	n.focusable = true
+	n.id = 'tabs'
+	return n
+}
+
 // ListState is the List widget's state: items and the selected index.
 pub struct ListState {
 pub mut:
