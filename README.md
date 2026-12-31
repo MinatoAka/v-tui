@@ -13,8 +13,7 @@ primitives: you describe the interface as a tree of nodes, and the
 library handles layout, painting, and minimal diffs to the terminal —
 only changed cells are written each frame.
 
-MIT licensed · **Status: 0.13.0-dev** on `main` (0.12.0 is the latest
-release) · Linux/Termux,
+MIT licensed · **Status: 0.13.0** (latest release) · Linux/Termux,
 Windows verified in CI (see Platform support) ·
 API not stable yet (pre-1.0 V)
 

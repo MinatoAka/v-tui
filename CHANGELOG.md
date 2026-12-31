@@ -6,6 +6,10 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+_(nothing yet)_
+
+## [0.13.0] - 2026-12-31
+
 - Input cursor is now grapheme-indexed: movement, insertion, and
   deletion operate on whole clusters (combining sequences, ZWJ
   chains, flags), and display/viewport logic (including the width
