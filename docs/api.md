@@ -589,11 +589,14 @@ Later children win over earlier ones (they paint on top).
 
 Signal[T] is a reactive value: get/set, with a version that increments
 whenever the value changes. T must be comparable (==) — numbers,
-strings, bools, etc.
+strings, bools, etc. Signals are safe to update from worker threads
+(all access is mutex-guarded when the signal was created via
+signal()); share them by reference (&Signal[T]) rather than copying.
 
 ```v
 pub struct Signal[T] {
 mut:
+mu      &sync.Mutex
 value   T
 version u64
 }
@@ -603,7 +606,7 @@ version u64
 
 signal creates a new Signal holding `initial` (version 0).
 
-### `pub fn (s &Signal[T]) get() T`
+### `pub fn (mut s Signal[T]) get() T`
 
 get returns the current value.
 
@@ -614,9 +617,11 @@ only when the value actually changes.
 
 ### `pub fn (mut s Signal[T]) update(f fn (T) T) T`
 
-update applies f to the current value (same semantics as set).
+update atomically applies f to the current value (same change
+semantics as set) and returns the new value. f runs under the lock
+and must not access this signal.
 
-### `pub fn (s &Signal[T]) version() u64`
+### `pub fn (mut s Signal[T]) version() u64`
 
 version returns the signal version (increments on every value change).
 
@@ -647,6 +652,37 @@ since the last check (or it was never watched), then records the version.
 
 invalidate_all makes the next watch for every name return true again
 (e.g. after a resize).
+
+### `pub struct Task[T]`
+
+Task[T] is a one-shot background computation spawned with
+spawn_task. The worker runs `work` on its own thread, stores the
+result, then flips `done`; the UI thread polls is_done()/poll()
+(typically from a DirtyFn or TickFn) and reads the result once the
+done signal flips — the mutex-guarded set/get pair on `done`
+provides the happens-before edge for `result_val`.
+
+```v
+pub struct Task[T] {
+mut:
+result_val T
+has_result bool
+done       Signal[bool]
+}
+```
+
+### `pub fn spawn_task[T](work fn () T) &Task[T]`
+
+spawn_task starts `work` on a new thread and returns the task handle.
+
+### `pub fn (t &Task[T]) is_done() bool`
+
+is_done reports whether the worker has finished.
+
+### `pub fn (mut t Task[T]) poll() ?T`
+
+poll returns the result once done, or none while still running (or
+if the worker somehow finished without a result).
 
 ## vtui/theme.v
 

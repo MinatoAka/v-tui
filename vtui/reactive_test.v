@@ -1,5 +1,7 @@
 module vtui
 
+import time
+
 fn test_signal_get_set_and_version() {
 	mut s := signal(41)
 	assert s.get() == 41
@@ -69,6 +71,51 @@ fn test_tracker_signals_are_independent() {
 	b.set('y')
 	assert !watch(mut t, 'a', a)
 	assert watch(mut t, 'b', b)
+}
+
+fn hammer_signal(s &Signal[int], n int) {
+	for _ in 0 .. n {
+		s.update(fn (v int) int { return v + 1 })
+	}
+}
+
+fn test_signal_concurrent_updates_are_atomic() {
+	mut s := signal(0)
+	_ := s.version()
+	for _ in 0 .. 4 {
+		go hammer_signal(&s, 250)
+	}
+	// poll until all increments land (deadline-guarded)
+	mut spins := 0
+	for s.get() < 1000 && spins < 5000 {
+		time.sleep(10 * time.millisecond)
+		spins++
+	}
+	assert s.get() == 1000
+	assert s.version() == 1000
+}
+
+fn slow_answer() int {
+	time.sleep(200 * time.millisecond)
+	return 42
+}
+
+fn test_task_poll_returns_result() {
+	mut t := spawn_task(slow_answer)
+	// still running right after spawn (200ms of work)
+	mut poll_none := true
+	if _ := t.poll() {
+		poll_none = false
+	}
+	assert poll_none
+	mut spins := 0
+	for !t.is_done() && spins < 5000 {
+		time.sleep(10 * time.millisecond)
+		spins++
+	}
+	assert t.is_done()
+	result := t.poll() or { panic('expected result') }
+	assert result == 42
 }
 
 fn test_tracker_invalidate_all() {

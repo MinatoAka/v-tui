@@ -8,6 +8,14 @@ the API is not stable and may change between versions.
 
 _(nothing yet)_
 
+## [0.15.7] - 2026-12-31
+
+- Async primitives: `Signal` is now thread-safe (mutex-guarded
+  get/set/update/version; share by reference), and `Task[T]` runs a
+  computation on a worker thread — `spawn_task(work)`, poll with
+  `is_done()`/`poll()` from a `DirtyFn`/`TickFn`, read the result
+  once done.
+
 ## [0.15.6] - 2026-12-31
 
 - Text selection: `SelectionState` (mouse down/drag/up tracking,
