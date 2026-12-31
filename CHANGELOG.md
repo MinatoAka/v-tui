@@ -6,7 +6,11 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
-_(nothing yet)_
+- Docs: platform policy is now explicit — Linux/Termux is the
+  supported target; Windows is best-effort (CI compile + native unit
+  tests, runtime untested) and macOS is untested. No code changes:
+  the library has no platform-specific branches (`term.ui`
+  abstracts the terminal).
 
 ## [0.15.0] - 2026-12-31
 

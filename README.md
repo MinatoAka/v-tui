@@ -142,16 +142,19 @@ repainting fully on resize.
 
 ## Platform support
 
-- **Linux / Termux** — primary target; the demo and examples are
-  exercised daily, in CI (unit tests + tmux runtime smoke), and via
-  screenshots.
-- **Windows** — verified in CI as far as an automated runner can:
-  the unit tests pass natively on `windows-latest` and the demo
-  builds and starts (it reaches `term.ui` init). The interactive
-  runtime has **not** been exercised against a real Windows console
-  yet — CI runners have no console to attach (`could not get stdin
-  console mode`). If you run v-tui on a real Windows console, bug
-  reports are very welcome.
+v-tui deliberately focuses on **Linux / Termux** — the maintainer's
+daily environment, where the demo and examples are exercised daily
+and in CI (unit tests, tmux runtime smoke, screenshots).
+
+- **Windows** — best-effort only. It cross-compiles in CI and the
+  unit tests pass natively on `windows-latest`, but the interactive
+  runtime has not been exercised against a real Windows console
+  (CI runners have no console to attach). v-tui has no
+  platform-specific code — `term.ui` abstracts the terminal — so
+  keeping Windows compiling costs a CI gate, not a fork. Bug reports
+  from real Windows consoles are welcome.
+- **macOS** — untested; expected to work via the same Unix `term.ui`
+  path as Linux, but not claimed.
 
 ## License
 

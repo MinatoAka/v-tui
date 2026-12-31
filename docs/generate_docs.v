@@ -103,9 +103,9 @@ fn main() {
 	}
 	out << '## Known limitations'
 	out << ''
-	out << '- Windows: unit tests pass natively in CI; the interactive runtime'
-	out << '  is not yet exercised there (CI runners have no console) — real-'
-	out << '  console testing is left to users for now. See the README.'
+	out << '- Primary support is Linux/Termux. Windows is best-effort (CI'
+	out << '  compiles it and runs the unit tests natively; the interactive'
+	out << '  runtime is untested there). macOS is untested. See the README.'
 	out << '- Layout is flex-lite: no wrap/absolute positioning; text wrapping is'
 	out << '  a widget, not a layout property.'
 	out << '- Cells hold whole grapheme clusters; cursor position is grapheme-'

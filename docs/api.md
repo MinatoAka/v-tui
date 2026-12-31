@@ -827,9 +827,9 @@ backgrounds inherit the nearest effective bg above them (from paint_bg).
 
 ## Known limitations
 
-- Windows: unit tests pass natively in CI; the interactive runtime
-  is not yet exercised there (CI runners have no console) — real-
-  console testing is left to users for now. See the README.
+- Primary support is Linux/Termux. Windows is best-effort (CI
+  compiles it and runs the unit tests natively; the interactive
+  runtime is untested there). macOS is untested. See the README.
 - Layout is flex-lite: no wrap/absolute positioning; text wrapping is
   a widget, not a layout property.
 - Cells hold whole grapheme clusters; cursor position is grapheme-
