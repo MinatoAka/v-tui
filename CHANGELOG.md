@@ -6,6 +6,10 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+_(nothing yet)_
+
+## [0.15.2] - 2026-12-31
+
 - Content rendering: syntax-highlighted code blocks
   (`code_block_node` with optional line numbers; comments, strings,
   keywords, numbers, types) and a Markdown subset (`markdown_node`:
