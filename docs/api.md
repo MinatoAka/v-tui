@@ -649,6 +649,15 @@ x is the event's 0-based column, box_x the track's first cell (the
 slider_node builds the slider's bar (like progress_bar at the
 state's ratio) as a focusable node with id 'slider'.
 
+### `pub fn table_node(headers []string, rows [][]string, col_widths []int) Node`
+
+table_node builds a simple table: a bold header row, a separator
+row, then one row per entry, with columns separated by a single
+space. col_widths fixes column widths (> 0); missing/short entries
+fall back to the widest cell in that column. Cell text is truncated
+to its column width (grapheme-safe). Row entries shorter than the
+header are padded with empty cells; extra cells are ignored.
+
 ### `pub struct ListState`
 
 ListState is the List widget's state: items and the selected index.

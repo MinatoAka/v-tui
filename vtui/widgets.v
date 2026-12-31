@@ -172,6 +172,86 @@ pub fn slider_node(state &SliderState, width int) Node {
 	return n
 }
 
+fn truncate_cols(s string, width int) string {
+	if width <= 0 {
+		return ''
+	}
+	mut out := ''
+	mut w := 0
+	for g in split_graphemes(s) {
+		gw := grapheme_width(g)
+		if w + gw > width {
+			break
+		}
+		out += g
+		w += gw
+	}
+	return out
+}
+
+// table_node builds a simple table: a bold header row, a separator
+// row, then one row per entry, with columns separated by a single
+// space. col_widths fixes column widths (> 0); missing/short entries
+// fall back to the widest cell in that column. Cell text is truncated
+// to its column width (grapheme-safe). Row entries shorter than the
+// header are padded with empty cells; extra cells are ignored.
+pub fn table_node(headers []string, rows [][]string, col_widths []int) Node {
+	ncols := headers.len
+	mut widths := []int{len: ncols}
+	for i in 0 .. ncols {
+		if i < col_widths.len && col_widths[i] > 0 {
+			widths[i] = col_widths[i]
+		} else {
+			mut mw := str_width(headers[i])
+			for row in rows {
+				if i < row.len {
+					rw := str_width(row[i])
+					if rw > mw {
+						mw = rw
+					}
+				}
+			}
+			widths[i] = mw
+		}
+	}
+	mut cells := []Node{}
+	mut total_w := 0
+	for i, htxt in headers {
+		mut cell := text_node(truncate_cols(htxt, widths[i]))
+		cell.layout.width = widths[i]
+		cell.bold = true
+		cells << cell
+		total_w += widths[i]
+	}
+	if ncols > 1 {
+		total_w += ncols - 1
+	}
+	mut children := []Node{}
+	children << container_node(Layout{
+		direction: .row
+		gap:       1
+		width:     total_w
+	}, cells)
+	children << text_node('─'.repeat(total_w))
+	for row in rows {
+		mut rcells := []Node{}
+		for i in 0 .. ncols {
+			txt := if i < row.len { truncate_cols(row[i], widths[i]) } else { '' }
+			mut cell := text_node(txt)
+			cell.layout.width = widths[i]
+			rcells << cell
+		}
+		children << container_node(Layout{
+			direction: .row
+			gap:       1
+			width:     total_w
+		}, rcells)
+	}
+	mut n := container_node(Layout{ direction: .column }, children)
+	n.id = 'table'
+	return n
+}
+
 // ListState is the List widget's state: items and the selected index.
 pub struct ListState {
 pub mut:

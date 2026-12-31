@@ -6,6 +6,9 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+- Table widget: `table_node(headers, rows, col_widths)` — bold header,
+  separator row, grapheme-safe cell truncation, auto column widths
+  from the widest cell when not fixed.
 - Slider widget: interactive range state (`SliderState` with
   clamp/step snapping, keyboard incl. PageUp/PageDown/Home/End, and
   click/drag by column) rendered by `slider_node` as a focusable

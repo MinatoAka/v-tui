@@ -741,6 +741,47 @@ fn test_slider_node_focusable_with_bar() {
 	assert n.text == '[#####-----]'
 }
 
+fn test_table_structure_header_separator_rows() {
+	n := table_node(['Name', 'Age'], [['Alif', '30'], ['Bo', '7']], [6, 4])
+	assert n.id == 'table'
+	// header + separator + 2 rows
+	assert n.children.len == 4
+	assert n.children[0].children[0].bold
+	assert n.children[0].children[0].text == 'Name'
+	assert n.children[1].text == '───────────'
+	assert n.children[2].children[1].text == '30'
+}
+
+fn test_table_paint_positions() {
+	mut root := table_node(['Name', 'Age'], [['Alif', '30']], [6, 4])
+	layout_root(mut root, 11, 3)
+	mut b := new_cell_buffer(11, 3)
+	paint_node(mut b, root, tui.Color{})
+	assert b.get_cell(0, 0).ch == 'N' && b.get_cell(0, 0).bold
+	// second column starts after width 6 + gap 1
+	assert b.get_cell(7, 0).ch == 'A'
+	assert b.get_cell(0, 1).ch == '─'
+	assert b.get_cell(0, 2).ch == 'A' && b.get_cell(7, 2).ch == '3'
+}
+
+fn test_table_auto_column_widths() {
+	n := table_node(['a', 'bb'], [['ccc', 'd']], [])
+	// col widths from widest cells: [3, 2]
+	assert n.children[0].children[0].layout.width == 3
+	assert n.children[0].children[1].layout.width == 2
+}
+
+fn test_table_truncates_wide_graphemes_whole() {
+	n := table_node(['あいう'], [['x']], [3])
+	assert n.children[0].children[0].text == 'あ'
+}
+
+fn test_table_missing_and_extra_cells() {
+	n := table_node(['a', 'b'], [['only'], ['x', 'y', 'z']], [])
+	assert n.children[2].children[1].text == ''
+	assert n.children[3].children.len == 2
+}
+
 fn test_wrapped_text_empty_is_one_line() {
 	n := wrapped_text_node('', 5)
 	assert n.children.len == 1
