@@ -110,6 +110,14 @@ pub mut:
 	// focusable marks the node as a tab stop for FocusState cycling
 	// (see focusable_nodes). `id` is the stable name apps key on.
 	focusable bool
+	// Text attributes applied to this node's text cells when painted
+	// (mirrors the Cell attribute fields).
+	bold      bool
+	dim       bool
+	italic    bool
+	underline bool
+	inverse   bool
+	strike    bool
 }
 
 // leaf_node creates a leaf node with intrinsic size width×height.
@@ -356,6 +364,20 @@ pub fn focusable_nodes(root &Node) []&Node {
 		}
 	}
 	return out
+}
+
+// find_by_id returns the first node (pre-order) with the given id,
+// or none when no node carries it.
+pub fn find_by_id(root &Node, id string) ?&Node {
+	if root.id == id {
+		return root
+	}
+	for i in 0 .. root.children.len {
+		if hit := find_by_id(&root.children[i], id) {
+			return hit
+		}
+	}
+	return none
 }
 
 // hit_test returns the deepest node containing point (x, y) in absolute

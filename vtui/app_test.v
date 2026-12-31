@@ -72,6 +72,12 @@ fn test_dispatch_resized_without_hook_still_dirty() {
 	assert a.dirty
 }
 
+fn test_new_app_cursor_defaults_hidden() {
+	a := new_app(fn () Node { return text_node('x') })
+	assert !a.show_cursor
+	assert a.cursor_x == 0 && a.cursor_y == 0 && a.cursor_style == 0
+}
+
 fn test_new_app_mouse_defaults_off() {
 	a := new_app(fn () Node { return text_node('x') })
 	assert !a.mouse_enabled

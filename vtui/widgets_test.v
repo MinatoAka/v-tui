@@ -334,6 +334,37 @@ fn test_focus_state_clamps_shrunk_tree() {
 	assert f.index == 1
 }
 
+fn test_input_cursor_screen_pos_after_wide_grapheme() {
+	st := InputState{ text: 'a👨‍👩‍👧b', cursor: 2 }
+	mut root := container_node(Layout{
+		direction: .column
+		padding:   1
+	}, [input_node(st)])
+	layout_root(mut root, 20, 5)
+	x, y := input_cursor_screen_pos(&root, st)
+	// input node at padded (1,1); clusters before cursor: 'a'(1) + family(2)
+	assert x == 4 && y == 1
+}
+
+fn test_input_cursor_screen_pos_no_input_node() {
+	root := text_node('plain')
+	x, y := input_cursor_screen_pos(&root, InputState{})
+	assert x == 0 && y == 0
+}
+
+fn test_paint_node_applies_text_attributes() {
+	mut n := text_node('hi')
+	n.italic = true
+	n.underline = true
+	mut root := container_node(Layout{ direction: .column }, [n])
+	layout_root(mut root, 10, 3)
+	mut b := new_cell_buffer(10, 3)
+	paint_node(mut b, root, tui.Color{})
+	assert b.get_cell(0, 0).italic && b.get_cell(0, 0).underline
+	assert b.get_cell(1, 0).italic && !b.get_cell(1, 0).bold
+	assert !b.get_cell(2, 0).italic
+}
+
 fn test_wrapped_text_empty_is_one_line() {
 	n := wrapped_text_node('', 5)
 	assert n.children.len == 1

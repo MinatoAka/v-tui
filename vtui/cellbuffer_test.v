@@ -218,6 +218,25 @@ fn test_plan_runs_empty_for_no_changes() {
 	assert plan_runs([]Change{}).len == 0
 }
 
+fn test_plan_runs_breaks_on_attribute_change() {
+	prev := new_cell_buffer(6, 1)
+	mut next := prev.clone()
+	next.set_cell(0, 0, Cell{ ch: 'a' })
+	next.set_cell(1, 0, Cell{
+		ch:        'b'
+		italic:    true
+		underline: true
+	})
+	next.set_cell(2, 0, Cell{
+		ch:     'c'
+		italic: true
+	})
+	runs := plan_runs(diff_cells(prev, next))
+	assert runs.len == 3
+	assert runs[1].italic && runs[1].underline && !runs[1].bold
+	assert runs[2].italic && !runs[2].underline
+}
+
 fn test_text_node_wide_intrinsic_width() {
 	assert text_node('あa').intrinsic_width == 3
 	assert text_node('héllo').intrinsic_width == 5

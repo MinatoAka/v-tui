@@ -6,6 +6,13 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+- Renderer completion: full text attributes (`bold`/`dim`/`italic`/
+  `underline`/`inverse`/`strike` on `Cell` and as `Node` paint
+  payload, emitted as minimal SGR transitions in `draw_changes`),
+  and a real-cursor API on App (`show_cursor`, `cursor_x/y`,
+  DECSCUSR `cursor_style`) with `input_cursor_screen_pos` to place
+  it. Paste arrives as chunked text input and focus events are not
+  exposed by `term.ui` (documented in the generated API limitations).
 - Widget interaction: library tab order — `Node.focusable`,
   `focusable_nodes` (pre-order), and `FocusState`
   (`current`/`next`/`prev`, wrapping, clamped on tree rebuilds).

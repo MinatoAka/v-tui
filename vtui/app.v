@@ -44,6 +44,16 @@ pub mut:
 	exit_on_q     bool   = true
 	mouse_enabled bool
 	dirty         bool = true
+	// show_cursor keeps the real terminal cursor visible at
+	// (cursor_x, cursor_y) in 0-based buffer coordinates; the default
+	// (false) parks it at the top-left corner, hidden by hide_cursor
+	// init. cursor_style is a DECSCUSR code (0 = terminal default,
+	// 1 blinking block, 2 steady block, 3 blinking underline,
+	// 4 steady underline, 5 blinking bar, 6 steady bar); 0 = unset.
+	show_cursor  bool
+	cursor_x     int
+	cursor_y     int
+	cursor_style int
 	// last_root is the most recently laid-out scene tree (for hit_test
 	// from mouse handlers); zero Node before the first frame.
 	last_root Node
@@ -171,7 +181,15 @@ fn app_frame(x voidptr) {
 		a.prev = b
 		a.dirty = false
 	}
-	a.tui_ctx.set_cursor_position(0, 0)
+	if a.show_cursor {
+		if a.cursor_style > 0 {
+			a.tui_ctx.write('\x1b[${a.cursor_style} q')
+		}
+		a.tui_ctx.set_cursor_position(a.cursor_x + 1, a.cursor_y + 1)
+		a.tui_ctx.show_cursor()
+	} else {
+		a.tui_ctx.set_cursor_position(0, 0)
+	}
 	a.tui_ctx.flush()
 }
 

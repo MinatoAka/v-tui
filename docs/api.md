@@ -60,6 +60,16 @@ title         string = 'v-tui'
 exit_on_q     bool   = true
 mouse_enabled bool
 dirty         bool = true
+// show_cursor keeps the real terminal cursor visible at
+// (cursor_x, cursor_y) in 0-based buffer coordinates; the default
+// (false) parks it at the top-left corner, hidden by hide_cursor
+// init. cursor_style is a DECSCUSR code (0 = terminal default,
+// 1 blinking block, 2 steady block, 3 blinking underline,
+// 4 steady underline, 5 blinking bar, 6 steady bar); 0 = unset.
+show_cursor  bool
+cursor_x     int
+cursor_y     int
+cursor_style int
 // last_root is the most recently laid-out scene tree (for hit_test
 // from mouse handlers); zero Node before the first frame.
 last_root Node
@@ -103,11 +113,16 @@ grapheme; continuation cells carry an empty ch and are not drawn.
 ```v
 pub struct Cell {
 pub mut:
-ch   string    = ' '
-fg   tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
-bg   tui.Color
-bold bool
-cont bool
+ch        string    = ' '
+fg        tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
+bg        tui.Color
+bold      bool
+dim       bool
+italic    bool
+underline bool
+inverse   bool
+strike    bool
+cont      bool
 }
 ```
 
@@ -210,12 +225,17 @@ of wide graphemes contribute no text (the glyph spans both columns).
 ```v
 pub struct DrawRun {
 pub:
-x    int
-y    int
-text string
-fg   tui.Color
-bg   tui.Color
-bold bool
+x         int
+y         int
+text      string
+fg        tui.Color
+bg        tui.Color
+bold      bool
+dim       bool
+italic    bool
+underline bool
+inverse   bool
+strike    bool
 }
 ```
 
@@ -373,6 +393,14 @@ ring bool
 // focusable marks the node as a tab stop for FocusState cycling
 // (see focusable_nodes). `id` is the stable name apps key on.
 focusable bool
+// Text attributes applied to this node's text cells when painted
+// (mirrors the Cell attribute fields).
+bold      bool
+dim       bool
+italic    bool
+underline bool
+inverse   bool
+strike    bool
 }
 
 // leaf_node creates a leaf node with intrinsic size width×height.
@@ -429,6 +457,11 @@ layout_root lays out the tree with the root at rect (0, 0, width, height).
 
 focusable_nodes collects focusable nodes in pre-order (the tab
 order a FocusState cycles through).
+
+### `pub fn find_by_id(root &Node, id string) ?&Node`
+
+find_by_id returns the first node (pre-order) with the given id,
+or none when no node carries it.
 
 ### `pub fn hit_test(node &Node, x int, y int) ?&Node`
 
@@ -621,6 +654,15 @@ input_node_width builds an Input node constrained to a `width`-column
 viewport: the visible slice always contains the cursor (shown as '_').
 Width <= 0 falls back to input_node.
 
+### `pub fn input_cursor_screen_pos(root &Node, state &InputState) (int, int)`
+
+input_cursor_screen_pos returns the absolute buffer position of the
+input's real cursor for a laid-out tree, to drive App's visible
+cursor (show_cursor). It locates the 'input' node and offsets by the
+widths of the grapheme clusters before the cursor. Accurate for
+plain input_node trees; viewport-windowed nodes may differ when
+scrolled. Returns (0, 0) when no input node exists.
+
 ### `pub fn wrapped_text_node(text string, width int) Node`
 
 wrapped_text_node builds a column of text lines wrapped to `width`
@@ -640,6 +682,9 @@ backgrounds inherit the nearest effective bg above them (from paint_bg).
   console testing is left to users for now. See the README.
 - Layout is flex-lite: no wrap/absolute positioning; text wrapping is
   a widget, not a layout property.
-- Combining marks are skipped; `Cell` holds a single rune.
+- Cells hold whole grapheme clusters; cursor position is grapheme-
+  indexed in Input. Full UAX #29 segmentation is approximated.
+- No focus gained/lost events (not exposed by term.ui); pasted text
+  arrives as ordinary chunked text input.
 - `term.ui` coalesces consecutive input bytes into one event — send
   synthetic keys one at a time (with a small gap) in automation.

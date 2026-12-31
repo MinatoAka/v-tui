@@ -413,6 +413,29 @@ pub fn input_node_width(state &InputState, width int) Node {
 	return wn
 }
 
+// input_cursor_screen_pos returns the absolute buffer position of the
+// input's real cursor for a laid-out tree, to drive App's visible
+// cursor (show_cursor). It locates the 'input' node and offsets by the
+// widths of the grapheme clusters before the cursor. Accurate for
+// plain input_node trees; viewport-windowed nodes may differ when
+// scrolled. Returns (0, 0) when no input node exists.
+pub fn input_cursor_screen_pos(root &Node, state &InputState) (int, int) {
+	node := find_by_id(root, 'input') or { return 0, 0 }
+	clusters := split_graphemes(state.text)
+	mut cursor := state.cursor
+	if cursor < 0 {
+		cursor = 0
+	}
+	if cursor > clusters.len {
+		cursor = clusters.len
+	}
+	mut dx := 0
+	for i in 0 .. cursor {
+		dx += grapheme_width(clusters[i])
+	}
+	return node.x + dx, node.y
+}
+
 // wrapped_text_node builds a column of text lines wrapped to `width`
 // columns: greedy word wrap on spaces (runs of spaces collapse), with
 // overlong words hard-broken by columns. Width <= 0 falls back to
@@ -492,6 +515,23 @@ pub fn paint_node(mut b CellBuffer, node &Node, inherited tui.Color) {
 	}
 	if node.text.len > 0 {
 		b.set_text(node.x, node.y, node.text, node.fg, effective)
+		if node.bold || node.dim || node.italic || node.underline || node.inverse || node.strike {
+			mut dx := 0
+			for g in split_graphemes(node.text) {
+				gw := grapheme_width(g)
+				for k in 0 .. gw {
+					mut c := b.get_cell(node.x + dx + k, node.y)
+					c.bold = node.bold
+					c.dim = node.dim
+					c.italic = node.italic
+					c.underline = node.underline
+					c.inverse = node.inverse
+					c.strike = node.strike
+					b.set_cell(node.x + dx + k, node.y, c)
+				}
+				dx += gw
+			}
+		}
 	}
 	for child in node.children {
 		paint_node(mut b, child, effective)

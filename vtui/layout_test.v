@@ -601,6 +601,21 @@ fn test_focusable_nodes_preorder() {
 	assert nodes[1].id == 'b'
 }
 
+fn test_find_by_id_preorder_and_missing() {
+	mut inner := text_node('deep')
+	inner.id = 'target'
+	root := container_node(Layout{ direction: .column }, [
+		container_node(Layout{ direction: .column }, [inner]),
+	])
+	found := find_by_id(&root, 'target') or { panic('expected') }
+	assert found.text == 'deep'
+	mut none_found := true
+	if _ := find_by_id(&root, 'missing') {
+		none_found = false
+	}
+	assert none_found
+}
+
 fn test_natural_size_ignores_wrap() {
 	root := container_node(Layout{
 		direction: .row

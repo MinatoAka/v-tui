@@ -9,11 +9,16 @@ import term.ui as tui
 // grapheme; continuation cells carry an empty ch and are not drawn.
 pub struct Cell {
 pub mut:
-	ch   string    = ' '
-	fg   tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
-	bg   tui.Color
-	bold bool
-	cont bool
+	ch        string    = ' '
+	fg        tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
+	bg        tui.Color
+	bold      bool
+	dim       bool
+	italic    bool
+	underline bool
+	inverse   bool
+	strike    bool
+	cont      bool
 }
 
 // blank_cell returns the default blank cell (space, white fg, black bg).
@@ -302,12 +307,17 @@ pub fn diff_cells(prev &CellBuffer, next &CellBuffer) []Change {
 // of wide graphemes contribute no text (the glyph spans both columns).
 pub struct DrawRun {
 pub:
-	x    int
-	y    int
-	text string
-	fg   tui.Color
-	bg   tui.Color
-	bold bool
+	x         int
+	y         int
+	text      string
+	fg        tui.Color
+	bg        tui.Color
+	bold      bool
+	dim       bool
+	italic    bool
+	underline bool
+	inverse   bool
+	strike    bool
 }
 
 // plan_runs groups changes into draw runs (pure; no terminal involved).
@@ -322,6 +332,10 @@ pub fn plan_runs(changes []Change) []DrawRun {
 		mut j := i
 		for j < changes.len && changes[j].y == first.y && changes[j].cell.fg == first.cell.fg
 			&& changes[j].cell.bg == first.cell.bg && changes[j].cell.bold == first.cell.bold
+			&& changes[j].cell.dim == first.cell.dim && changes[j].cell.italic == first.cell.italic
+			&& changes[j].cell.underline == first.cell.underline
+			&& changes[j].cell.inverse == first.cell.inverse
+			&& changes[j].cell.strike == first.cell.strike
 			&& changes[j].x == first.x + (j - i) {
 			if !changes[j].cell.cont {
 				text += changes[j].cell.ch
@@ -330,12 +344,17 @@ pub fn plan_runs(changes []Change) []DrawRun {
 		}
 		if text.len > 0 {
 			runs << DrawRun{
-				x:    first.x
-				y:    first.y
-				text: text
-				fg:   first.cell.fg
-				bg:   first.cell.bg
-				bold: first.cell.bold
+				x:         first.x
+				y:         first.y
+				text:      text
+				fg:        first.cell.fg
+				bg:        first.cell.bg
+				bold:      first.cell.bold
+				dim:       first.cell.dim
+				italic:    first.cell.italic
+				underline: first.cell.underline
+				inverse:   first.cell.inverse
+				strike:    first.cell.strike
 			}
 		}
 		i = j
@@ -352,35 +371,61 @@ pub fn plan_runs(changes []Change) []DrawRun {
 pub fn draw_changes(mut ctx &tui.Context, changes []Change) {
 	runs := plan_runs(changes)
 	mut have_style := false
-	mut cur_fg := tui.Color{}
-	mut cur_bg := tui.Color{}
-	mut cur_bold := false
+	mut cur := DrawRun{}
 	for run in runs {
-		if !have_style || (cur_bold && !run.bold) {
+		attrs_off := (cur.bold && !run.bold) || (cur.dim && !run.dim)
+			|| (cur.italic && !run.italic) || (cur.underline && !run.underline)
+			|| (cur.inverse && !run.inverse) || (cur.strike && !run.strike)
+		if !have_style || attrs_off {
 			ctx.reset()
 			ctx.set_color(run.fg)
 			ctx.set_bg_color(run.bg)
 			if run.bold {
 				ctx.bold()
 			}
-			cur_fg = run.fg
-			cur_bg = run.bg
-			cur_bold = run.bold
-			have_style = true
+			if run.dim {
+				ctx.write('\x1b[2m')
+			}
+			if run.italic {
+				ctx.write('\x1b[3m')
+			}
+			if run.underline {
+				ctx.write('\x1b[4m')
+			}
+			if run.inverse {
+				ctx.write('\x1b[7m')
+			}
+			if run.strike {
+				ctx.write('\x1b[9m')
+			}
 		} else {
-			if run.bold && !cur_bold {
+			if run.bold && !cur.bold {
 				ctx.bold()
 			}
-			if run.fg != cur_fg {
+			if run.dim && !cur.dim {
+				ctx.write('\x1b[2m')
+			}
+			if run.italic && !cur.italic {
+				ctx.write('\x1b[3m')
+			}
+			if run.underline && !cur.underline {
+				ctx.write('\x1b[4m')
+			}
+			if run.inverse && !cur.inverse {
+				ctx.write('\x1b[7m')
+			}
+			if run.strike && !cur.strike {
+				ctx.write('\x1b[9m')
+			}
+			if run.fg != cur.fg {
 				ctx.set_color(run.fg)
-				cur_fg = run.fg
 			}
-			if run.bg != cur_bg {
+			if run.bg != cur.bg {
 				ctx.set_bg_color(run.bg)
-				cur_bg = run.bg
 			}
-			cur_bold = run.bold
 		}
+		cur = run
+		have_style = true
 		ctx.draw_text(run.x + 1, run.y + 1, run.text)
 	}
 	if have_style {

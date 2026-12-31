@@ -40,6 +40,9 @@ fn build_tree(st &DemoState) vtui.Node {
 	input_title := if st.focus == 0 { 'Input *active*:' } else { 'Input:' }
 	list_title := if st.focus == 1 { 'List *active*:' } else { 'List:' }
 	counter_title := if st.focus == 2 { 'Counter *active*:' } else { 'Counter:' }
+	mut count_node := vtui.text_node('count = ${st.count.get()}')
+	count_node.italic = true
+	count_node.underline = true
 	mut left := vtui.container_node(vtui.Layout{
 		direction: .column
 		width:     34
@@ -85,7 +88,7 @@ fn build_tree(st &DemoState) vtui.Node {
 			padding:   1
 		}, blue, [
 			vtui.text_node(counter_title),
-			vtui.text_node('count = ${st.count.get()}'),
+			count_node,
 			vtui.text_node('(Up/Down or +/-)'),
 			vtui.wrapped_text_node('Long text wraps automatically to the box width, word by word.', 36),
 		]),
@@ -122,7 +125,16 @@ fn build_tree(st &DemoState) vtui.Node {
 	}, dark, [header, body, footer])
 }
 
-fn demo_key(mut st &DemoState, app &vtui.App, e &tui.Event) bool {
+fn demo_key(mut st &DemoState, mut app &vtui.App, e &tui.Event) bool {
+	if st.focus == 0 {
+		cx, cy := vtui.input_cursor_screen_pos(&app.last_root, st.input)
+		app.show_cursor = true
+		app.cursor_x = cx
+		app.cursor_y = cy
+		app.cursor_style = 5
+	} else {
+		app.show_cursor = false
+	}
 	if e.code == .escape {
 		return false
 	}
@@ -254,7 +266,7 @@ fn main() {
 		])
 	}
 	mut app := vtui.new_app(fn [st] () vtui.Node { return build_tree(st) })
-	app.on_key = fn [mut st, app] (e &tui.Event) bool { return demo_key(mut st, app, e) }
+	app.on_key = fn [mut st, mut app] (e &tui.Event) bool { return demo_key(mut st, mut app, e) }
 	app.dirty_check = fn [st] () bool { return vtui.watch(mut st.tracker, 'count', &st.count) }
 	app.mouse_enabled = true
 	app.on_mouse = fn [mut st, app] (e &tui.Event) bool { return demo_mouse(mut st, app, e) }
