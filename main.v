@@ -11,7 +11,7 @@ struct DemoState {
 mut:
 	input     vtui.TextareaState
 	list      vtui.ListState
-	progress  f64 = 0.5
+	slider    vtui.SliderState
 	focus     int // 0=input, 1=list, 2=counter (synced from FocusState)
 	focus_mgr vtui.FocusState
 	count     vtui.Signal[int]
@@ -76,7 +76,7 @@ fn build_tree(st &DemoState) vtui.Node {
 			vtui.list_node_window(st.list.items, st.list.selected, 28, 3),
 		]),
 	])
-	percent := int(st.progress * 100 + 0.5)
+	percent := int(st.slider.ratio() * 100 + 0.5)
 	mut scroll_rows := []vtui.Node{}
 	for i in 0 .. 10 {
 		scroll_rows << vtui.text_node('scroll line ${i}')
@@ -92,7 +92,7 @@ fn build_tree(st &DemoState) vtui.Node {
 			padding:   1
 		}, slate, [
 			vtui.text_node('Progress (+/- when List is focused):'),
-			vtui.progress_bar(20, st.progress),
+			vtui.slider_node(st.slider, 22),
 			vtui.text_node('value: ${percent}%'),
 		]),
 		vtui.box(vtui.Layout{
@@ -179,17 +179,11 @@ fn demo_key(mut st &DemoState, mut app &vtui.App, e &tui.Event) bool {
 			}
 			match e.code {
 				.plus {
-					st.progress += 0.1
-					if st.progress > 1 {
-						st.progress = 1
-					}
+					st.slider.adjust(0.1)
 					return true
 				}
 				.minus {
-					st.progress -= 0.1
-					if st.progress < 0 {
-						st.progress = 0
-					}
+					st.slider.adjust(-0.1)
 					return true
 				}
 				else {
@@ -236,21 +230,8 @@ fn demo_mouse(mut st &DemoState, app &vtui.App, e &tui.Event) bool {
 		return false
 	}
 	hit := vtui.hit_test(&app.last_root, e.x, e.y) or { return false }
-	if hit.id == 'progress' {
-		// Drag (or click) along the bar sets the ratio from the column:
-		// hit.x is '[', the bar body spans the next w-2 cells.
-		mut ratio := f64(e.x - hit.x - 1) / 20.0
-		if ratio < 0 {
-			ratio = 0
-		}
-		if ratio > 1 {
-			ratio = 1
-		}
-		if ratio != st.progress {
-			st.progress = ratio
-			return true
-		}
-		return false
+	if hit.id == 'slider' {
+		return st.slider.handle_mouse(e, hit.x, hit.w)
 	}
 	if hit.id.len > 5 && hit.id[..5] == 'item:' {
 		idx := hit.id[5..].int()
@@ -264,15 +245,15 @@ fn demo_mouse(mut st &DemoState, app &vtui.App, e &tui.Event) bool {
 
 fn main() {
 	mut st := &DemoState{
-		input:    vtui.TextareaState{
+		input:   vtui.TextareaState{
 			text:        'multi\nline\ntext'
 			cursor_line: 2
 			cursor_col:  4
 		}
-		progress: 0.5
-		count:    vtui.signal(0)
-		tracker:  vtui.new_tracker()
-		list:     vtui.new_list_state([
+		slider:  vtui.new_slider_state(0, 1, 0, 0.5)
+		count:   vtui.signal(0)
+		tracker: vtui.new_tracker()
+		list:    vtui.new_list_state([
 			'CellBuffer',
 			'Layout',
 			'Widget',

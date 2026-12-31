@@ -599,6 +599,56 @@ text_label is a text widget with a specific fg color.
 progress_bar builds a text bar of width `width` inside brackets:
 '#' filled according to ratio (clamped to 0..1, rounded to nearest cell).
 
+### `pub struct SliderState`
+
+SliderState is an interactive range widget's state: a value within
+[min, max], optionally snapped to `step` above min (step <= 0 means
+continuous). Keyboard: Left/Down decreases, Right/Up increases,
+Home/End jump to the ends, PageUp/PageDown move by (max-min)/10.
+
+```v
+pub struct SliderState {
+pub mut:
+value f64
+min   f64
+max   f64 = 1
+step  f64
+}
+```
+
+### `pub fn new_slider_state(min f64, max f64, step f64, value f64) SliderState`
+
+new_slider_state creates a slider over [min, max] starting at value
+(clamped and snapped like set_value).
+
+### `pub fn (s &SliderState) ratio() f64`
+
+ratio returns the value normalized to 0..1 (0 when max <= min).
+
+### `pub fn (mut s SliderState) set_value(v f64) bool`
+
+set_value clamps to [min, max] and snaps to the step grid from min
+when step > 0. It returns true when the value changed.
+
+### `pub fn (mut s SliderState) adjust(delta f64) bool`
+
+adjust moves the value by delta (through set_value).
+
+### `pub fn (mut s SliderState) handle_key(code tui.KeyCode) bool`
+
+handle_key applies arrows/Home/End/PageUp/PageDown to the value.
+
+### `pub fn (mut s SliderState) handle_mouse(e &tui.Event, box_x int, width int) bool`
+
+handle_mouse sets the value from a click/drag on the slider track:
+x is the event's 0-based column, box_x the track's first cell (the
+'['), width the total node width including brackets.
+
+### `pub fn slider_node(state &SliderState, width int) Node`
+
+slider_node builds the slider's bar (like progress_bar at the
+state's ratio) as a focusable node with id 'slider'.
+
 ### `pub struct ListState`
 
 ListState is the List widget's state: items and the selected index.

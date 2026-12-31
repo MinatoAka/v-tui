@@ -37,6 +37,141 @@ pub fn progress_bar(width int, ratio f64) Node {
 	return n
 }
 
+// SliderState is an interactive range widget's state: a value within
+// [min, max], optionally snapped to `step` above min (step <= 0 means
+// continuous). Keyboard: Left/Down decreases, Right/Up increases,
+// Home/End jump to the ends, PageUp/PageDown move by (max-min)/10.
+pub struct SliderState {
+pub mut:
+	value f64
+	min   f64
+	max   f64 = 1
+	step  f64
+}
+
+// new_slider_state creates a slider over [min, max] starting at value
+// (clamped and snapped like set_value).
+pub fn new_slider_state(min f64, max f64, step f64, value f64) SliderState {
+	mut s := SliderState{
+		min:   min
+		max:   max
+		step:  step
+		value: min
+	}
+	s.set_value(value)
+	return s
+}
+
+// ratio returns the value normalized to 0..1 (0 when max <= min).
+pub fn (s &SliderState) ratio() f64 {
+	if s.max <= s.min {
+		return 0
+	}
+	mut r := (s.value - s.min) / (s.max - s.min)
+	if r < 0 {
+		r = 0
+	}
+	if r > 1 {
+		r = 1
+	}
+	return r
+}
+
+// set_value clamps to [min, max] and snaps to the step grid from min
+// when step > 0. It returns true when the value changed.
+pub fn (mut s SliderState) set_value(v f64) bool {
+	mut nv := v
+	if nv < s.min {
+		nv = s.min
+	}
+	if nv > s.max {
+		nv = s.max
+	}
+	if s.step > 0 {
+		nv = s.min + f64(int((nv - s.min) / s.step + 0.5)) * s.step
+		if nv > s.max {
+			nv = s.max
+		}
+		if nv < s.min {
+			nv = s.min
+		}
+	}
+	changed := nv != s.value
+	s.value = nv
+	return changed
+}
+
+// adjust moves the value by delta (through set_value).
+pub fn (mut s SliderState) adjust(delta f64) bool {
+	return s.set_value(s.value + delta)
+}
+
+fn (s &SliderState) effective_step() f64 {
+	if s.step > 0 {
+		return s.step
+	}
+	return (s.max - s.min) / 100.0
+}
+
+// handle_key applies arrows/Home/End/PageUp/PageDown to the value.
+pub fn (mut s SliderState) handle_key(code tui.KeyCode) bool {
+	span := s.max - s.min
+	match code {
+		.left, .down {
+			return s.adjust(-s.effective_step())
+		}
+		.right, .up {
+			return s.adjust(s.effective_step())
+		}
+		.home {
+			return s.set_value(s.min)
+		}
+		.end {
+			return s.set_value(s.max)
+		}
+		.page_up {
+			return s.adjust(span / 10.0)
+		}
+		.page_down {
+			return s.adjust(-span / 10.0)
+		}
+		else {
+			return false
+		}
+	}
+}
+
+// handle_mouse sets the value from a click/drag on the slider track:
+// x is the event's 0-based column, box_x the track's first cell (the
+// '['), width the total node width including brackets.
+pub fn (mut s SliderState) handle_mouse(e &tui.Event, box_x int, width int) bool {
+	if e.typ != .mouse_down && e.typ != .mouse_drag {
+		return false
+	}
+	inner := width - 2
+	if inner <= 0 {
+		return false
+	}
+	mut ratio := f64(e.x - box_x - 1) / f64(inner)
+	if ratio < 0 {
+		ratio = 0
+	}
+	if ratio > 1 {
+		ratio = 1
+	}
+	return s.set_value(s.min + ratio * (s.max - s.min))
+}
+
+// slider_node builds the slider's bar (like progress_bar at the
+// state's ratio) as a focusable node with id 'slider'.
+pub fn slider_node(state &SliderState, width int) Node {
+	inner := if width < 2 { 0 } else { width - 2 }
+	mut n := progress_bar(inner, state.ratio())
+	n.id = 'slider'
+	n.focusable = true
+	return n
+}
+
 // ListState is the List widget's state: items and the selected index.
 pub struct ListState {
 pub mut:

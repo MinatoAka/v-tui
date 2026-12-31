@@ -23,7 +23,8 @@ primitives: you describe the interface as a tree of nodes, and the
 library handles layout, painting, and minimal diffs to the terminal —
 only changed cells are written each frame.
 
-MIT licensed · **Status: 0.15.0** (latest release) · Linux/Termux,
+MIT licensed · **Status: 0.15.1-dev** on `main` (0.15.0 is the latest
+release) · Linux/Termux,
 Windows verified in CI (see Platform support) ·
 API not stable yet (pre-1.0 V)
 
@@ -38,7 +39,7 @@ API not stable yet (pre-1.0 V)
   **absolute** positioning.
 - **Widgets** — Box, Text/label, single-line Input (cursor editing,
   viewport scrolling), List (scrolling window, keyboard + mouse),
-  Progress bar (draggable), word-wrapping text, focus rings.
+  Progress/Slider bar (draggable), word-wrapping text, focus rings.
 - **Reactive** — `Signal[T]` with version tracking and a `Tracker`
   for render-on-dirty frames; no scheduler, effects land on the next
   frame callback.

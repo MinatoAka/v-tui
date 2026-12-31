@@ -690,6 +690,57 @@ fn test_scrollbox_paint_shows_thumb_at_bottom() {
 	assert b.get_cell(7, 0).ch == '│'
 }
 
+fn test_slider_clamps_and_snaps() {
+	mut s := new_slider_state(0, 1, 0.25, 0.3)
+	// 0.3 snaps to nearest 0.25 grid point = 0.25
+	assert s.value == 0.25
+	assert s.set_value(0.9)
+	assert s.value == 1.0
+	assert !s.set_value(2.0)
+	assert s.set_value(-5)
+	assert s.value == 0.0
+}
+
+fn test_slider_ratio_and_keys() {
+	mut s := new_slider_state(10, 20, 1, 15)
+	assert s.ratio() == 0.5
+	assert s.handle_key(.right)
+	assert s.value == 16
+	assert s.handle_key(.page_down)
+	assert s.value == 15
+	assert s.handle_key(.end)
+	assert s.value == 20
+	assert !s.handle_key(.right)
+	assert s.handle_key(.home)
+	assert s.value == 10
+	assert !s.handle_key(.left)
+}
+
+fn test_slider_continuous_step_zero() {
+	mut s := new_slider_state(0, 100, 0, 50)
+	assert s.handle_key(.right)
+	// effective step = span/100 = 1
+	assert s.value == 51
+}
+
+fn test_slider_mouse_sets_by_column() {
+	mut s := new_slider_state(0, 100, 0, 0)
+	// track: box_x=10, width=22 (20 inner cells); x=20 -> rel 9 -> 45
+	ev := tui.Event{ typ: .mouse_down, x: 20, y: 0, button: .left }
+	assert s.handle_mouse(&ev, 10, 22)
+	assert s.value == 45
+	ev2 := tui.Event{ typ: .mouse_drag, x: 5, y: 0, button: .left }
+	assert s.handle_mouse(&ev2, 10, 22)
+	assert s.value == 0
+}
+
+fn test_slider_node_focusable_with_bar() {
+	s := new_slider_state(0, 1, 0, 0.5)
+	n := slider_node(s, 12)
+	assert n.id == 'slider' && n.focusable
+	assert n.text == '[#####-----]'
+}
+
 fn test_wrapped_text_empty_is_one_line() {
 	n := wrapped_text_node('', 5)
 	assert n.children.len == 1

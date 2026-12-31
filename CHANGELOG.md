@@ -6,6 +6,10 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+- Slider widget: interactive range state (`SliderState` with
+  clamp/step snapping, keyboard incl. PageUp/PageDown/Home/End, and
+  click/drag by column) rendered by `slider_node` as a focusable
+  bar. The demo's progress bar now runs on it.
 - ScrollBox: clipped scrolling viewport (`scrollbox_node` +
   `ScrollState` with wheel and scrollbar-thumb drag handling via
   `handle_mouse`, proportional `scrollbar_geometry`), backed by
