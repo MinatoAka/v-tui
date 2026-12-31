@@ -85,9 +85,10 @@ Baseline A1 (fingerprint judul Stable, terurut, sha256):
 - **BK-4** Pembagian float `layout.aspect_ratio == 0.0` menghasilkan
   Inf→int di `layout.v:301,526,764` (bukan panic, tapi nilai tak
   terdefinisi secara praktis); belum ada guard/test.
-- **BK-5** Scanner reviewer tidak menjangkau `.v` (`files_scanned: 0`);
-  audit V tetap manual sampai scanner mendukung V. Dicatat ke memory
-  global (`reviewer-scanners-ignore-v-files`).
+- **BK-5** Scanner reviewer tidak menjangkau `.v` (`files_scanned: 0`)
+  pada saat audit ini ditulis — **sudah RESOLVED** (lihat bagian
+  Status perbaikan). Dicatat ke memory global
+  (`reviewer-scanners-ignore-v-files`, kini berstatus RESOLVED).
 
 ## Status perbaikan (2026-12-31, commit `b47a7b7`)
 
@@ -114,7 +115,14 @@ Baseline A1 (fingerprint judul Stable, terurut, sha256):
   (`layout.v:299,522,760`) — klaim "belum ada guard" di atas
   keliru. Ditutup dengan test pengunci
   `test_aspect_ratio_zero_is_ignored`.
-- **BK-5 — tetap terbuka** (limitas scanner, di luar repo ini).
+- **BK-5 — RESOLVED di luar repo ini** (reviewer v0.23.4, commit
+  `9b9f94d` per memory global; tidak termasuk commit `b47a7b7`).
+  Akar masalahnya: daftar ekstensi `CODE_EXTS` milik scanner belum
+  memuat `.v`, sehingga semua file V tersaring keluar sebelum
+  aturan berjalan. Diverifikasi ulang 2026-12-31 dari sesi ini:
+  `reviewer.code` dan `reviewer.security` atas `vtui/` melaporkan
+  `files_scanned: 14`, `findings: 0` — scanner kini benar-benar
+  membaca file V (findings 0 tetap bukan bukti bersih mutlak).
 
 ## Belum dikerjakan (bukan temuan — memang di luar langkah 2)
 
