@@ -11,9 +11,9 @@ _(nothing yet)_
 
 ## [1.0.0] - 2026-12-31
 
-First stable release. The Stable API surface (117 declarations;
-fingerprint recorded in `docs/audit-1.0.md`) is frozen: breaking
-changes only in major releases. Low-level API may change anytime.
+First stable release. The Stable API surface (117 declarations)
+is frozen: breaking changes only in major releases. Low-level API
+may change anytime.
 
 ### Breaking (Low-level only)
 
@@ -32,10 +32,10 @@ changes only in major releases. Low-level API may change anytime.
 
 - Race detector in CI: new `.github/workflows/race.yml` runs
   `v -race -cc clang test ./vtui` (ThreadSanitizer, no GC) on every
-  push/PR — the evidence for 1.0 criterion B1 (green run cited in
-  `docs/1.0-criteria.md`), so the thread-safety claim for
-  `Signal`/`Task` is verified by TSan, not only by unit tests.
-- Audit backlog fixes (`docs/audit-1.0.md` BK-1..BK-4):
+  push/PR — green TSan runs in CI, so the thread-safety claim for
+  `Signal`/`Task` is verified by the race detector, not only by
+  unit tests.
+- Audit backlog fixes (BK-1..BK-4):
   invariant-locking tests for zero-size diff/layout/scrollbar,
   an empty-grapheme guard before `last()` in Markdown wrap
   background carry, an explicit do-not-copy note for `Task[T]`,
