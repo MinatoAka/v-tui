@@ -193,6 +193,23 @@ fn stable_titles() map[string]bool {
 		'pub fn (mut s ModalState) advance() f64':                                                                                                true
 		'pub fn modal_node(state &ModalState, title string, body string, width int) Node':                                                        true
 		'pub fn modal_node_t(state &ModalState, title string, body string, width int, theme Theme) Node':                                         true
+		'pub struct Canvas':                                                                                                                      true
+		'pub fn new_canvas(width int, height int) Canvas':                                                                                        true
+		'pub fn (mut c Canvas) set_pixel(x int, y int)':                                                                                          true
+		'pub fn (mut c Canvas) clear()':                                                                                                          true
+		'pub fn (mut c Canvas) line(x0 int, y0 int, x1 int, y1 int)':                                                                             true
+		'pub fn (mut c Canvas) rect(x int, y int, w int, h int)':                                                                                 true
+		'pub fn canvas_node(c &Canvas) Node':                                                                                                     true
+		'pub fn canvas_node_t(c &Canvas, theme Theme) Node':                                                                                      true
+		'pub struct SelectState':                                                                                                                 true
+		'pub fn new_select(options []string, selected int) SelectState':                                                                          true
+		'pub fn (mut s SelectState) open()':                                                                                                      true
+		'pub fn (mut s SelectState) close()':                                                                                                     true
+		'pub fn (mut s SelectState) toggle()':                                                                                                    true
+		'pub fn (mut s SelectState) set_selected(i int) bool':                                                                                    true
+		'pub fn (mut s SelectState) handle_key(code tui.KeyCode) bool':                                                                           true
+		'pub fn select_node(state &SelectState) Node':                                                                                            true
+		'pub fn select_node_t(state &SelectState, theme Theme) Node':                                                                             true
 	}
 }
 

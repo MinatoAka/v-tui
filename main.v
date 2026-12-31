@@ -23,6 +23,7 @@ mut:
 	chart           vtui.ChartState
 	modal           vtui.ModalState
 	toast           vtui.ToastState
+	select          vtui.SelectState
 }
 
 const chart_data = [1.0, 3.0, 2.0, 5.0, 4.0, 7.0, 6.0, 9.0, 8.0, 11.0]
@@ -89,6 +90,11 @@ fn build_tree(st &DemoState) vtui.Node {
 	for i in 0 .. 10 {
 		scroll_rows << vtui.text_node('scroll line ${i}')
 	}
+	mut wave := vtui.new_canvas(34, 3)
+	wave_y := [6, 3, 1, 4, 8, 10, 7, 4, 2, 5, 9, 11]
+	for i in 0 .. wave_y.len - 1 {
+		wave.line(i * 5, wave_y[i], (i + 1) * 5, wave_y[i + 1])
+	}
 	mut right := vtui.container_node(vtui.Layout{
 		direction: .column
 		grow:      1
@@ -116,12 +122,14 @@ fn build_tree(st &DemoState) vtui.Node {
 				vtui.scrollbox_node(scroll_rows, 36, 4, st.scroll, 36, 10),
 				vtui.sparkline_node_t(chart_data, 30, st.theme),
 				vtui.gauge_node_t('RAM', st.slider.ratio(), 30, st.theme),
+				vtui.select_node_t(st.select, st.theme),
 			]
 		} else {
 			[
 				vtui.tabs_node_t(st.tabs, st.theme),
 				vtui.markdown_node('# About v-tui\n\n- **tabs**, spinner & **chart**\n- `code_block_node` renders source\n- [docs](https://github.com/MinatoAka/v-tui)', 34),
 				vtui.chart_state_node_t(st.chart, chart_data, 34, 5, st.theme),
+				vtui.canvas_node_t(wave, st.theme),
 			]
 		}),
 	])
@@ -172,6 +180,7 @@ fn demo_key(mut st &DemoState, mut app &vtui.App, e &tui.Event) bool {
 			'input' { st.focus = 0 }
 			'list', 'slider' { st.focus = 1 }
 			'counter', 'tabs', 'scrollbox' { st.focus = 2 }
+			'select' { return st.select.handle_key(e.code) }
 			else {}
 		}
 	}
@@ -303,6 +312,7 @@ fn main() {
 		tabs:    vtui.new_tabs_state(['Counter', 'About'])
 		spinner: vtui.new_spinner()
 		toast:   vtui.new_toast('Welcome — press M for dialog, T for toast')
+		select:  vtui.new_select(['Dark', 'Light', 'Solarized'], 0)
 		count:   vtui.signal(0)
 		tracker: vtui.new_tracker()
 		list:    vtui.new_list_state([

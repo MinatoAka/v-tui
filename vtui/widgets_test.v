@@ -1102,6 +1102,66 @@ fn test_modal_open_reveal_close() {
 	assert modal_node_t(&s, 'T', 'body', 20, light_theme()).children.len == 0
 }
 
+fn test_canvas_pixels_line_rect_clear() {
+	mut c := new_canvas(4, 2)
+	c.set_pixel(0, 0)
+	n := canvas_node(&c)
+	assert n.id == 'canvas'
+	assert n.children.len == 2
+	// dot (0,0) is bit 0x01 of the first cell
+	assert n.children[0].spans[0].text.runes()[0] == rune(0x2801)
+	// out-of-bounds is ignored, no panic
+	c.set_pixel(-5, 99)
+	c.clear()
+	assert canvas_node(&c).children[0].spans[0].text == '    '
+	// horizontal line along the bottom dot row of the last cell row
+	c.line(0, 7, 7, 7)
+	bottom := canvas_node(&c).children[1].spans[0].text
+	assert bottom.runes().any(it != ` `)
+	// rect outline sets all four corners (dot coords of a 4x2 canvas:
+	// full border)
+	c.clear()
+	c.rect(0, 0, 8, 8)
+	r := canvas_node_t(&c, light_theme())
+	// corner cell: top edge (dy0: dx0+dx1) + left edge (dx0: all dy)
+	assert r.children[0].spans[0].text.runes()[0] == rune(0x2800 + 0x01 + 0x02 + 0x04 + 0x08 + 0x40)
+	assert new_canvas(0, 0).bits.len == 0
+	assert new_canvas(-2, 3).width == 0
+}
+
+fn test_select_open_choose_cycle() {
+	mut s := new_select(['Dark', 'Light', 'Solarized'], 5)
+	assert s.selected == 2
+	assert !s.expanded
+	closed := select_node(&s)
+	assert closed.children.len == 1
+	assert closed.children[0].text.contains('Solarized')
+	assert closed.focusable
+	// closed: Down wraps 2 -> 0
+	assert s.handle_key(.down)
+	assert s.selected == 0
+	// open, move highlight, confirm with Enter
+	assert s.handle_key(.enter)
+	assert s.expanded
+	assert s.handle_key(.down)
+	assert s.selected == 0
+	open_node := select_node(&s)
+	assert open_node.children.len == 4
+	assert s.handle_key(.enter)
+	assert !s.expanded
+	assert s.selected == 1
+	// open then Esc cancels without choosing
+	s.open()
+	s.handle_key(.down)
+	assert s.highlight == 2
+	assert s.handle_key(.escape)
+	assert !s.expanded
+	assert s.selected == 1
+	assert select_node_t(&s, light_theme()).id == 'select'
+	mut empty := new_select([], 0)
+	assert !empty.handle_key(.down)
+}
+
 fn test_radio_group_selection() {
 	mut s := new_radio_group(['a', 'b', 'c'], 5)
 	assert s.selected == 2

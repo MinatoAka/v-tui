@@ -1211,6 +1211,114 @@ state's eased progress. Closed modals render an empty node.
 
 modal_node_t is modal_node with an explicit theme.
 
+#### `pub struct Canvas`
+
+Canvas is a braille dot canvas of width×height cells (each cell
+holds a 2×4 dot sub-grid). Coordinates are dot coordinates:
+x in 0..width*2-1 left-to-right, y in 0..height*4-1 top-to-bottom.
+Out-of-bounds drawing is ignored. Build custom plots (curves,
+shapes, sparklines) with set_pixel/line/rect, then render with
+canvas_node.
+
+```v
+pub struct Canvas {
+pub mut:
+width  int
+height int
+bits   []u32
+}
+```
+
+#### `pub fn new_canvas(width int, height int) Canvas`
+
+new_canvas creates a blank canvas; negative sizes clamp to 0.
+
+#### `pub fn (mut c Canvas) set_pixel(x int, y int)`
+
+set_pixel sets the dot at (x, y); out of bounds is a no-op.
+
+#### `pub fn (mut c Canvas) clear()`
+
+clear resets every dot.
+
+#### `pub fn (mut c Canvas) line(x0 int, y0 int, x1 int, y1 int)`
+
+line draws an interpolated line of dots from (x0, y0) to (x1, y1)
+inclusive.
+
+#### `pub fn (mut c Canvas) rect(x int, y int, w int, h int)`
+
+rect draws an outline rectangle with corners at (x, y) and
+(x+w-1, y+h-1) in dot coordinates.
+
+#### `pub fn canvas_node(c &Canvas) Node`
+
+canvas_node renders the canvas as accent-bold braille rows. Id
+'canvas'.
+
+#### `pub fn canvas_node_t(c &Canvas, theme Theme) Node`
+
+canvas_node_t is canvas_node with an explicit theme.
+
+#### `pub struct SelectState`
+
+SelectState is a dropdown select's state: the chosen index plus
+whether the option list is expanded and which row is highlighted
+while open. Keyboard: Enter/Space opens (closed) or confirms
+(open), Esc closes without choosing, Up/k and Down/j move the
+highlight (open, clamped) or cycle the selection (closed, wraps).
+
+```v
+pub struct SelectState {
+pub mut:
+options   []string
+selected  int
+expanded  bool
+highlight int
+}
+```
+
+#### `pub fn new_select(options []string, selected int) SelectState`
+
+new_select creates a SelectState; selected is clamped and the
+highlight starts there, collapsed.
+
+#### `pub fn (mut s SelectState) open()`
+
+open expands the dropdown with the highlight on the selection.
+
+#### `pub fn (mut s SelectState) close()`
+
+close collapses the dropdown without changing the selection.
+
+#### `pub fn (mut s SelectState) toggle()`
+
+toggle expands when collapsed (highlight on selection) and
+collapses without choosing when expanded.
+
+#### `pub fn (mut s SelectState) set_selected(i int) bool`
+
+set_selected clamps and sets the selection (and highlight) to i;
+it returns true when the selection changed.
+
+#### `pub fn (mut s SelectState) handle_key(code tui.KeyCode) bool`
+
+handle_key drives the dropdown: Enter/Space opens or confirms,
+Esc closes (open only), Up/Down moves the highlight (open,
+clamped) or cycles the selection (closed, wraps). It returns
+true when the key was handled.
+
+#### `pub fn select_node(state &SelectState) Node`
+
+select_node builds the dropdown: a header row with the selected
+option and ▾/▴, plus the option rows while expanded (highlight in
+accent, the chosen one marked). The container is focusable with
+id 'select'.
+
+#### `pub fn select_node_t(state &SelectState, theme Theme) Node`
+
+select_node_t is select_node with an explicit theme.
+
 ## Low-level API
 
 ### vtui/cellbuffer.v

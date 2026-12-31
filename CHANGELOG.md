@@ -9,6 +9,21 @@ Low-level API may change at any time.
 
 _(nothing yet)_
 
+## [1.3.0] - 2026-12-31
+
+New widgets (Stable API additions, backward compatible):
+
+- **Canvas**: generic braille dot canvas (`Canvas`, `new_canvas`,
+  `set_pixel`, `line`, `rect`, `clear`, `canvas_node`/
+  `canvas_node_t`) for custom plots and shapes.
+- **Select**: dropdown state widget (`SelectState`, `new_select`,
+  `select_node`/`select_node_t`) — collapsed header with cycling,
+  expanded option list with highlight, Enter/Space to open or
+  confirm, Esc to cancel; focusable and themed.
+
+The demo shows both: a canvas wave under the chart and a working
+select dropdown in the Counter tab.
+
 ## [1.2.0] - 2026-12-31
 
 New widgets (Stable API additions, backward compatible):
