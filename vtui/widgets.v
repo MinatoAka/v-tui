@@ -128,6 +128,20 @@ pub fn (mut f FocusState) prev(root &Node) ?&Node {
 	return nodes[f.index]
 }
 
+// handle_key applies Tab/Shift-Tab focus cycling for a key event:
+// Tab moves forward, Shift-Tab backward (wrapping). It returns the
+// newly focused node, or none when the event is not a Tab key or the
+// tree has no focusable nodes.
+pub fn (mut f FocusState) handle_key(root &Node, e &tui.Event) ?&Node {
+	if e.typ != .key_down || e.code != .tab {
+		return none
+	}
+	if e.modifiers.has(.shift) {
+		return f.prev(root)
+	}
+	return f.next(root)
+}
+
 // list_node builds a column Node with one row per item; the selected row
 // is marked with '> ' on an indigo background.
 pub fn list_node(items []string, selected int, width int) Node {
@@ -221,6 +235,28 @@ fn str_width(s string) int {
 		w += grapheme_width(g)
 	}
 	return w
+}
+
+fn word_left_index(clusters []string, cursor int) int {
+	mut i := cursor
+	for i > 0 && clusters[i - 1] == ' ' {
+		i--
+	}
+	for i > 0 && clusters[i - 1] != ' ' {
+		i--
+	}
+	return i
+}
+
+fn word_right_index(clusters []string, cursor int) int {
+	mut i := cursor
+	for i < clusters.len && clusters[i] == ' ' {
+		i++
+	}
+	for i < clusters.len && clusters[i] != ' ' {
+		i++
+	}
+	return i
 }
 
 fn join_clusters(clusters []string) string {
@@ -340,6 +376,70 @@ pub fn (mut s InputState) handle_key(code tui.KeyCode, input string) bool {
 			return true
 		}
 	}
+}
+
+// handle_key_ex is handle_key plus modifier shortcuts: Ctrl/Alt+Left
+// and Ctrl/Right word jumps (Alt+B/F likewise), Ctrl+W delete word
+// back, Ctrl+U delete to start, Ctrl+A/E home/end. Without the
+// relevant modifiers it delegates to handle_key unchanged.
+pub fn (mut s InputState) handle_key_ex(code tui.KeyCode, input string, ctrl bool, alt bool) bool {
+	clusters := split_graphemes(s.text)
+	if s.cursor < 0 {
+		s.cursor = 0
+	}
+	if s.cursor > clusters.len {
+		s.cursor = clusters.len
+	}
+	if ((ctrl || alt) && code == .left) || (alt && code == .b) {
+		target := word_left_index(clusters, s.cursor)
+		changed := target != s.cursor
+		s.cursor = target
+		return changed
+	}
+	if ((ctrl || alt) && code == .right) || (alt && code == .f) {
+		target := word_right_index(clusters, s.cursor)
+		changed := target != s.cursor
+		s.cursor = target
+		return changed
+	}
+	if ctrl && code == .w {
+		target := word_left_index(clusters, s.cursor)
+		if target == s.cursor {
+			return false
+		}
+		mut nc := []string{}
+		for i, c in clusters {
+			if i < target || i >= s.cursor {
+				nc << c
+			}
+		}
+		s.text = join_clusters(nc)
+		s.cursor = target
+		return true
+	}
+	if ctrl && code == .u {
+		if s.cursor == 0 {
+			return false
+		}
+		mut nc := []string{}
+		for i in s.cursor .. clusters.len {
+			nc << clusters[i]
+		}
+		s.text = join_clusters(nc)
+		s.cursor = 0
+		return true
+	}
+	if ctrl && code == .a {
+		changed := s.cursor != 0
+		s.cursor = 0
+		return changed
+	}
+	if ctrl && code == .e {
+		changed := s.cursor != clusters.len
+		s.cursor = clusters.len
+		return changed
+	}
+	return s.handle_key(code, input)
 }
 
 fn display_clusters(state &InputState) ([]string, int) {
@@ -542,6 +642,78 @@ pub fn (mut s TextareaState) handle_key(code tui.KeyCode, input string) bool {
 	lines[s.cursor_line] = join_clusters(cur_line_clusters)
 	s.text = join_lines(lines)
 	return changed
+}
+
+// handle_key_ex is handle_key plus modifier word operations within
+// the cursor line: Ctrl/Alt+Left/Right (Alt+B/F) word jumps, Ctrl+W
+// delete word back, Ctrl+U delete to line start, Ctrl+A/E home/end.
+pub fn (mut s TextareaState) handle_key_ex(code tui.KeyCode, input string, ctrl bool, alt bool) bool {
+	mut lines := text_lines(s.text)
+	if s.cursor_line < 0 {
+		s.cursor_line = 0
+	}
+	if s.cursor_line >= lines.len {
+		s.cursor_line = lines.len - 1
+	}
+	cur := line_graphemes(lines[s.cursor_line])
+	if s.cursor_col < 0 {
+		s.cursor_col = 0
+	}
+	if s.cursor_col > cur.len {
+		s.cursor_col = cur.len
+	}
+	if ((ctrl || alt) && code == .left) || (alt && code == .b) {
+		target := word_left_index(cur, s.cursor_col)
+		changed := target != s.cursor_col
+		s.cursor_col = target
+		return changed
+	}
+	if ((ctrl || alt) && code == .right) || (alt && code == .f) {
+		target := word_right_index(cur, s.cursor_col)
+		changed := target != s.cursor_col
+		s.cursor_col = target
+		return changed
+	}
+	if ctrl && code == .w {
+		target := word_left_index(cur, s.cursor_col)
+		if target == s.cursor_col {
+			return false
+		}
+		mut nc := []string{}
+		for i, c in cur {
+			if i < target || i >= s.cursor_col {
+				nc << c
+			}
+		}
+		lines[s.cursor_line] = join_clusters(nc)
+		s.text = join_lines(lines)
+		s.cursor_col = target
+		return true
+	}
+	if ctrl && code == .u {
+		if s.cursor_col == 0 {
+			return false
+		}
+		mut nc := []string{}
+		for i in s.cursor_col .. cur.len {
+			nc << cur[i]
+		}
+		lines[s.cursor_line] = join_clusters(nc)
+		s.text = join_lines(lines)
+		s.cursor_col = 0
+		return true
+	}
+	if ctrl && code == .a {
+		changed := s.cursor_col != 0
+		s.cursor_col = 0
+		return changed
+	}
+	if ctrl && code == .e {
+		changed := s.cursor_col != cur.len
+		s.cursor_col = cur.len
+		return changed
+	}
+	return s.handle_key(code, input)
 }
 
 fn (mut s TextareaState) textarea_edit(code tui.KeyCode, input string) bool {
@@ -794,6 +966,106 @@ pub fn textarea_cursor_screen_pos(root &Node, state &TextareaState) (int, int) {
 	return node.x + dx, node.y + row
 }
 
+// ScrollState is a ScrollBox's scroll position (content cells hidden
+// at the top/left). Offsets are clamped on every scroll operation.
+pub struct ScrollState {
+pub mut:
+	offset_x int
+	offset_y int
+}
+
+// scroll_by moves the offsets by (dx, dy) clamped to
+// [0, max(0, content - view)] per axis; returns true when it moved.
+pub fn (mut s ScrollState) scroll_by(dx int, dy int, content_w int, content_h int, view_w int, view_h int) bool {
+	mut nx := s.offset_x + dx
+	mut ny := s.offset_y + dy
+	max_x := content_w - view_w
+	max_y := content_h - view_h
+	if nx < 0 {
+		nx = 0
+	}
+	if ny < 0 {
+		ny = 0
+	}
+	if max_x >= 0 && nx > max_x {
+		nx = max_x
+	}
+	if max_y >= 0 && ny > max_y {
+		ny = max_y
+	}
+	changed := nx != s.offset_x || ny != s.offset_y
+	s.offset_x = nx
+	s.offset_y = ny
+	return changed
+}
+
+// handle_wheel applies a mouse_scroll event (3 cells per notch) via
+// scroll_by; returns true when the position moved.
+pub fn (mut s ScrollState) handle_wheel(e &tui.Event, content_w int, content_h int, view_w int, view_h int) bool {
+	match e.direction {
+		.down { return s.scroll_by(0, 3, content_w, content_h, view_w, view_h) }
+		.up { return s.scroll_by(0, -3, content_w, content_h, view_w, view_h) }
+		.right { return s.scroll_by(3, 0, content_w, content_h, view_w, view_h) }
+		.left { return s.scroll_by(-3, 0, content_w, content_h, view_w, view_h) }
+		else { return false }
+	}
+}
+
+// scrollbar_geometry returns (thumb_start, thumb_len) in track cells
+// for a viewport of view_h cells over content_h cells of content at
+// scroll offset offset_y. Content that fits shows a full-track thumb.
+pub fn scrollbar_geometry(content_h int, view_h int, offset_y int) (int, int) {
+	if view_h <= 0 {
+		return 0, 0
+	}
+	if content_h <= view_h {
+		return 0, view_h
+	}
+	mut thumb_len := view_h * view_h / content_h
+	if thumb_len < 1 {
+		thumb_len = 1
+	}
+	max_off := content_h - view_h
+	mut thumb_start := 0
+	if max_off > 0 {
+		thumb_start = (view_h - thumb_len) * offset_y / max_off
+	}
+	return thumb_start, thumb_len
+}
+
+// scrollbox_node builds a clipped viewport of width×height over
+// content children scrolled by `state` (content_w/content_h are the
+// content's full size, used for clamping geometry and the scrollbar
+// on the right edge). The container is focusable with id 'scrollbox'
+// and clips its subtree to its rect.
+pub fn scrollbox_node(children []Node, width int, height int, state &ScrollState, content_w int, content_h int) Node {
+	mut wrapper := container_node(Layout{ direction: .column }, children)
+	wrapper.layout.absolute = true
+	wrapper.layout.offset_x = -state.offset_x
+	wrapper.layout.offset_y = -state.offset_y
+	thumb_start, thumb_len := scrollbar_geometry(content_h, height, state.offset_y)
+	mut bar_rows := []Node{}
+	for r in 0 .. height {
+		ch := if r >= thumb_start && r < thumb_start + thumb_len { '█' } else { '│' }
+		bar_rows << text_node(ch)
+	}
+	mut bar := container_node(Layout{ direction: .column }, bar_rows)
+	bar.layout.absolute = true
+	bar.layout.offset_x = width - 1
+	bar.layout.offset_y = 0
+	bar.id = 'scrollbar'
+	mut n := container_node(Layout{
+		direction: .column
+		width:     width
+		height:    height
+	}, [wrapper, bar])
+	n.clip = true
+	n.focusable = true
+	n.id = 'scrollbox'
+	_ = content_w
+	return n
+}
+
 // wrapped_text_node builds a column of text lines wrapped to `width`
 // columns: greedy word wrap on spaces (runs of spaces collapse), with
 // overlong words hard-broken by columns. Width <= 0 falls back to
@@ -874,11 +1146,14 @@ pub fn span_node(spans []Span) Node {
 	}
 }
 
-fn apply_text_attrs(mut b CellBuffer, x int, y int, width_cols int, bold bool, dim bool, italic bool, underline bool, inverse bool, strike bool) {
+fn apply_text_attrs(mut b CellBuffer, x int, y int, width_cols int, bold bool, dim bool, italic bool, underline bool, inverse bool, strike bool, clip_x0 int, clip_y0 int, clip_x1 int, clip_y1 int) {
 	if !(bold || dim || italic || underline || inverse || strike) {
 		return
 	}
 	for k in 0 .. width_cols {
+		if x + k < clip_x0 || x + k >= clip_x1 || y < clip_y0 || y >= clip_y1 {
+			continue
+		}
 		mut c := b.get_cell(x + k, y)
 		c.bold = bold
 		c.dim = dim
@@ -893,13 +1168,43 @@ fn apply_text_attrs(mut b CellBuffer, x int, y int, width_cols int, bold bool, d
 // paint_node draws a node and its descendants into the buffer; text
 // backgrounds inherit the nearest effective bg above them (from paint_bg).
 pub fn paint_node(mut b CellBuffer, node &Node, inherited tui.Color) {
+	paint_clip(mut b, node, inherited, 0, 0, b.width, b.height)
+}
+
+fn paint_clip(mut b CellBuffer, node &Node, inherited tui.Color, clip_x0 int, clip_y0 int, clip_x1 int, clip_y1 int) {
+	// Effective clip for this subtree: intersect with the node rect
+	// when the node clips its children to itself.
+	mut cx0 := clip_x0
+	mut cy0 := clip_y0
+	mut cx1 := clip_x1
+	mut cy1 := clip_y1
+	if node.clip {
+		if node.x > cx0 {
+			cx0 = node.x
+		}
+		if node.y > cy0 {
+			cy0 = node.y
+		}
+		if node.x + node.w < cx1 {
+			cx1 = node.x + node.w
+		}
+		if node.y + node.h < cy1 {
+			cy1 = node.y + node.h
+		}
+	}
 	effective := if node.paint_bg { node.bg } else { inherited }
 	if node.paint_bg {
-		b.fill_rect(node.x, node.y, node.w, node.h, Cell{
-			ch: ' '
-			fg: tui.Color{ r: 255, g: 255, b: 255 }
-			bg: node.bg
-		})
+		fx0 := if node.x > cx0 { node.x } else { cx0 }
+		fy0 := if node.y > cy0 { node.y } else { cy0 }
+		fx1 := if node.x + node.w < cx1 { node.x + node.w } else { cx1 }
+		fy1 := if node.y + node.h < cy1 { node.y + node.h } else { cy1 }
+		if fx1 > fx0 && fy1 > fy0 {
+			b.fill_rect(fx0, fy0, fx1 - fx0, fy1 - fy0, Cell{
+				ch: ' '
+				fg: tui.Color{ r: 255, g: 255, b: 255 }
+				bg: node.bg
+			})
+		}
 	}
 	mut total_w := 0
 	if node.spans.len > 0 {
@@ -923,53 +1228,73 @@ pub fn paint_node(mut b CellBuffer, node &Node, inherited tui.Color) {
 			}
 			sfg := if span.has_fg { span.fg } else { node.fg }
 			sbg := if span.has_bg { span.bg } else { effective }
-			b.set_text(node.x + dx, node.y, span.text, sfg, sbg)
+			b.set_text_clipped(node.x + dx, node.y, span.text, sfg, sbg, cx0, cy0, cx1, cy1)
 			apply_text_attrs(mut b, node.x + dx, node.y, str_width(span.text),
 				node.bold || span.bold, node.dim || span.dim,
 				node.italic || span.italic, node.underline || span.underline,
-				node.inverse || span.inverse, node.strike || span.strike)
+				node.inverse || span.inverse, node.strike || span.strike,
+				cx0, cy0, cx1, cy1)
 			dx += str_width(span.text)
 		}
 	} else if node.text.len > 0 {
-		b.set_text(node.x + dx0, node.y, node.text, node.fg, effective)
+		b.set_text_clipped(node.x + dx0, node.y, node.text, node.fg, effective, cx0, cy0, cx1, cy1)
 		apply_text_attrs(mut b, node.x + dx0, node.y, total_w,
-			node.bold, node.dim, node.italic, node.underline, node.inverse, node.strike)
+			node.bold, node.dim, node.italic, node.underline, node.inverse, node.strike,
+			cx0, cy0, cx1, cy1)
 	}
 	for child in node.children {
-		paint_node(mut b, child, effective)
+		paint_clip(mut b, child, effective, cx0, cy0, cx1, cy1)
 	}
 	if node.ring && node.w > 0 && node.h > 0 {
-		for xx in node.x .. node.x + node.w {
-			b.set_cell(xx, node.y, Cell{
-				ch: '-'
-				fg: node.fg
-				bg: effective
-			})
-			b.set_cell(xx, node.y + node.h - 1, Cell{
-				ch: '-'
-				fg: node.fg
-				bg: effective
-			})
-		}
-		for yy in node.y .. node.y + node.h {
-			b.set_cell(node.x, yy, Cell{
-				ch: '|'
-				fg: node.fg
-				bg: effective
-			})
-			b.set_cell(node.x + node.w - 1, yy, Cell{
-				ch: '|'
-				fg: node.fg
-				bg: effective
-			})
-		}
-		for cx in [node.x, node.x + node.w - 1] {
-			for cy in [node.y, node.y + node.h - 1] {
-				b.set_cell(cx, cy, Cell{
-					ch: '+'
+		rx0 := if node.x > cx0 { node.x } else { cx0 }
+		ry0 := if node.y > cy0 { node.y } else { cy0 }
+		rx1 := if node.x + node.w < cx1 { node.x + node.w } else { cx1 }
+		ry1 := if node.y + node.h < cy1 { node.y + node.h } else { cy1 }
+		if node.y >= cy0 && node.y < cy1 {
+			for xx in rx0 .. rx1 {
+				b.set_cell(xx, node.y, Cell{
+					ch: '-'
 					fg: node.fg
 					bg: effective
 				})
+			}
+		}
+		if node.y + node.h - 1 >= cy0 && node.y + node.h - 1 < cy1 {
+			for xx in rx0 .. rx1 {
+				b.set_cell(xx, node.y + node.h - 1, Cell{
+					ch: '-'
+					fg: node.fg
+					bg: effective
+				})
+			}
+		}
+		if node.x >= cx0 && node.x < cx1 {
+			for yy in ry0 .. ry1 {
+				b.set_cell(node.x, yy, Cell{
+					ch: '|'
+					fg: node.fg
+					bg: effective
+				})
+			}
+		}
+		if node.x + node.w - 1 >= cx0 && node.x + node.w - 1 < cx1 {
+			for yy in ry0 .. ry1 {
+				b.set_cell(node.x + node.w - 1, yy, Cell{
+					ch: '|'
+					fg: node.fg
+					bg: effective
+				})
+			}
+		}
+		for cx in [node.x, node.x + node.w - 1] {
+			for cy in [node.y, node.y + node.h - 1] {
+				if cx >= cx0 && cx < cx1 && cy >= cy0 && cy < cy1 {
+					b.set_cell(cx, cy, Cell{
+						ch: '+'
+						fg: node.fg
+						bg: effective
+					})
+				}
 			}
 		}
 	}

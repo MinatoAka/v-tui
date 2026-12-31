@@ -72,6 +72,25 @@ fn test_dispatch_resized_without_hook_still_dirty() {
 	assert a.dirty
 }
 
+fn test_dispatch_key_up_marks_dirty_when_handled() {
+	mut seen_v := signal(-1)
+	mut seen := &seen_v
+	mut a := new_app(fn () Node { return text_node('x') })
+	a.dirty = false
+	a.on_key_up = fn [seen] (e &tui.Event) bool {
+		seen.set(int(e.code))
+		return true
+	}
+	a.dispatch_event(&tui.Event{ typ: .key_up, code: .a })
+	assert seen.get() == int(tui.KeyCode.a)
+	assert a.dirty
+	// unhandled key_up stays clean
+	mut b := new_app(fn () Node { return text_node('x') })
+	b.dirty = false
+	b.dispatch_event(&tui.Event{ typ: .key_up, code: .a })
+	assert !b.dirty
+}
+
 fn test_new_app_cursor_defaults_hidden() {
 	a := new_app(fn () Node { return text_node('x') })
 	assert !a.show_cursor

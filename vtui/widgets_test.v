@@ -517,6 +517,129 @@ fn test_textarea_cursor_screen_pos() {
 	assert x == 1 && y == 1
 }
 
+fn test_scrollbar_geometry_cases() {
+	s, l := scrollbar_geometry(10, 4, 0)
+	assert s == 0 && l == 1
+	s2, l2 := scrollbar_geometry(10, 4, 6)
+	assert s2 == 3 && l2 == 1
+	s3, l3 := scrollbar_geometry(3, 4, 0)
+	assert s3 == 0 && l3 == 4
+	s4, l4 := scrollbar_geometry(100, 10, 45)
+	// thumb_len = 10*10/100 = 1; start = 9*45/90 = 4
+	assert s4 == 4 && l4 == 1
+}
+
+fn test_scroll_by_clamps_and_reports() {
+	mut s := ScrollState{}
+	assert s.scroll_by(0, 3, 10, 10, 10, 4)
+	assert s.offset_y == 3
+	assert s.scroll_by(0, 99, 10, 10, 10, 4)
+	assert s.offset_y == 6
+	assert !s.scroll_by(0, 1, 10, 10, 10, 4)
+	assert s.scroll_by(0, -99, 10, 10, 10, 4)
+	assert s.offset_y == 0
+	assert !s.scroll_by(-1, 0, 10, 10, 10, 4)
+}
+
+fn test_scroll_handle_wheel_directions() {
+	mut s := ScrollState{}
+	assert s.handle_wheel(&tui.Event{ typ: .mouse_scroll, direction: .down }, 0, 20, 0, 5)
+	assert s.offset_y == 3
+	assert s.handle_wheel(&tui.Event{ typ: .mouse_scroll, direction: .up }, 0, 20, 0, 5)
+	assert s.offset_y == 0
+	assert !s.handle_wheel(&tui.Event{ typ: .mouse_scroll, direction: .unknown }, 0, 20, 0, 5)
+}
+
+fn test_scrollbox_paint_clips_and_offsets() {
+	st := ScrollState{ offset_y: 1 }
+	lines := ['aaaa', 'bbbb', 'cccc', 'dddd']
+	mut rows := []Node{}
+	for line in lines {
+		rows << text_node(line)
+	}
+	mut root := scrollbox_node(rows, 4, 2, st, 4, 4)
+	assert root.clip && root.id == 'scrollbox' && root.focusable
+	layout_root(mut root, 4, 2)
+	mut b := new_cell_buffer(6, 4)
+	paint_node(mut b, root, tui.Color{})
+	// visible window: lines 1..3 (bbbb, cccc), column 3 is scrollbar
+	assert b.get_cell(0, 0).ch == 'b'
+	assert b.get_cell(0, 1).ch == 'c'
+	// clipped: below the box nothing of the content was painted
+	assert b.get_cell(0, 2).ch == ' '
+	assert b.get_cell(0, 3).ch == ' '
+}
+
+fn test_scrollbox_clips_wide_content_at_edge() {
+	st := ScrollState{}
+	mut root := scrollbox_node([text_node('abcdefgh')], 4, 1, st, 8, 1)
+	layout_root(mut root, 4, 1)
+	mut b := new_cell_buffer(6, 2)
+	paint_node(mut b, root, tui.Color{})
+	assert b.get_cell(0, 0).ch == 'a'
+	assert b.get_cell(2, 0).ch == 'c'
+	// x=3 is the scrollbar column; x=4 stays blank (content clipped)
+	assert b.get_cell(4, 0).ch == ' '
+}
+
+fn test_focus_state_handle_key_tab_and_shift_tab() {
+	mut root := container_node(Layout{ direction: .column }, [
+		input_node(InputState{}),
+		list_node(['x'], 0, 10),
+	])
+	layout_root(mut root, 20, 10)
+	mut f := FocusState{}
+	tab := tui.Event{ typ: .key_down, code: .tab }
+	node := f.handle_key(&root, &tab) or { panic('expected focus') }
+	assert node.id == 'list'
+	mut mods := unsafe { tui.Modifiers(0) }
+	mods.set(.shift)
+	shift_tab := tui.Event{ typ: .key_down, code: .tab, modifiers: mods }
+	node2 := f.handle_key(&root, &shift_tab) or { panic('expected focus') }
+	assert node2.id == 'input'
+	// non-tab key is not consumed
+	other := tui.Event{ typ: .key_down, code: .a }
+	mut consumed := true
+	if _ := f.handle_key(&root, &other) {
+		consumed = consumed
+	} else {
+		consumed = false
+	}
+	assert !consumed
+}
+
+fn test_input_word_operations() {
+	mut s := InputState{ text: 'foo bar baz', cursor: 11 }
+	assert s.handle_key_ex(.left, '', true, false)
+	assert s.cursor == 8
+	assert s.handle_key_ex(.w, '', true, false)
+	// cursor was at start of 'baz' (8); word-back deletes 'bar ' (4..8)
+	assert s.text == 'foo baz' && s.cursor == 4
+	assert s.handle_key_ex(.u, '', true, false)
+	assert s.text == 'baz' && s.cursor == 0
+	mut s2 := InputState{ text: 'one two', cursor: 0 }
+	assert s2.handle_key_ex(.right, '', true, false)
+	assert s2.cursor == 3
+	assert s2.handle_key_ex(.a, '', true, false)
+	assert s2.cursor == 0
+	assert s2.handle_key_ex(.e, '', true, false)
+	assert s2.cursor == 7
+	// alt+b behaves like word-left
+	assert s2.handle_key_ex(.b, '', false, true)
+	assert s2.cursor == 4
+}
+
+fn test_textarea_word_operations() {
+	mut s := TextareaState{ text: 'foo bar\nbaz qux', cursor_line: 0, cursor_col: 7 }
+	assert s.handle_key_ex(.w, '', true, false)
+	assert s.text == 'foo \nbaz qux' && s.cursor_col == 4
+	// already at line end: word-right cannot move
+	assert !s.handle_key_ex(.right, '', true, false)
+	assert s.cursor_col == 4
+	assert s.handle_key_ex(.u, '', true, false)
+	assert s.text == '\nbaz qux' && s.cursor_col == 0
+}
+
 fn test_wrapped_text_empty_is_one_line() {
 	n := wrapped_text_node('', 5)
 	assert n.children.len == 1

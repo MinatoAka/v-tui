@@ -51,8 +51,12 @@ mut:
 tui_ctx &tui.Context = unsafe { nil }
 prev    CellBuffer
 pub mut:
-scene         SceneFn = unsafe { nil }
-on_key        ?KeyFn
+scene  SceneFn = unsafe { nil }
+on_key ?KeyFn
+// on_key_up receives key-release events where the terminal reports
+// them (kitty keyboard protocol); legacy terminals only ever send
+// key_down, so handlers must not depend on releases arriving.
+on_key_up     ?KeyFn
 on_mouse      ?MouseFn
 on_resize     ?ResizeFn
 dirty_check   ?DirtyFn
@@ -184,6 +188,12 @@ The text is split into grapheme clusters (see split_graphemes);
 wide clusters occupy two cells (the second tagged cont with an
 empty ch). Clipped at the right/bottom edges (a wide cluster at
 the edge is dropped whole).
+
+### `pub fn (mut b CellBuffer) set_text_clipped(x int, y int, text string, fg tui.Color, bg tui.Color, clip_x0 int, clip_y0 int, clip_x1 int, clip_y1 int)`
+
+set_text_clipped is set_text restricted to the rectangle
+[clip_x0, clip_y0) x [clip_x1, clip_y1): graphemes outside it are
+skipped (wide graphemes straddling an edge are dropped whole).
 
 ### `pub fn (mut b CellBuffer) fill_rect(x int, y int, w int, h int, cell Cell)`
 
@@ -418,6 +428,9 @@ id         string
 fg         tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
 bg         tui.Color
 paint_bg   bool
+// clip clips this node's whole subtree painting (fill, text,
+// children, ring) to the node's rect.
+clip bool
 // ring draws a focus border around the node's rect when painted.
 ring bool
 // focusable marks the node as a tab stop for FocusState cycling
@@ -630,6 +643,13 @@ returns it, or none when there are no focusable nodes.
 prev moves focus to the preceding focusable node (wrapping) and
 returns it, or none when there are no focusable nodes.
 
+### `pub fn (mut f FocusState) handle_key(root &Node, e &tui.Event) ?&Node`
+
+handle_key applies Tab/Shift-Tab focus cycling for a key event:
+Tab moves forward, Shift-Tab backward (wrapping). It returns the
+newly focused node, or none when the event is not a Tab key or the
+tree has no focusable nodes.
+
 ### `pub fn list_node(items []string, selected int, width int) Node`
 
 list_node builds a column Node with one row per item; the selected row
@@ -674,6 +694,13 @@ consumed unchanged, and text (utf8/ascii from the event) is inserted
 at the cursor as whole clusters. It returns true when the state
 changed or enter was pressed.
 
+### `pub fn (mut s InputState) handle_key_ex(code tui.KeyCode, input string, ctrl bool, alt bool) bool`
+
+handle_key_ex is handle_key plus modifier shortcuts: Ctrl/Alt+Left
+and Ctrl/Right word jumps (Alt+B/F likewise), Ctrl+W delete word
+back, Ctrl+U delete to start, Ctrl+A/E home/end. Without the
+relevant modifiers it delegates to handle_key unchanged.
+
 ### `pub fn input_node(state &InputState) Node`
 
 input_node builds a text Node showing the input contents with the
@@ -717,6 +744,12 @@ column to the target line). Text input (one event chunk, may contain
 newlines from paste) is inserted at the cursor. Returns true when
 the state changed or enter was pressed.
 
+### `pub fn (mut s TextareaState) handle_key_ex(code tui.KeyCode, input string, ctrl bool, alt bool) bool`
+
+handle_key_ex is handle_key plus modifier word operations within
+the cursor line: Ctrl/Alt+Left/Right (Alt+B/F) word jumps, Ctrl+W
+delete word back, Ctrl+U delete to line start, Ctrl+A/E home/end.
+
 ### `pub fn textarea_visible_start(state &TextareaState, height int) int`
 
 textarea_visible_start returns the first visible line index for a
@@ -737,6 +770,43 @@ explicit width/height; lines longer than width paint past the edge
 textarea_cursor_screen_pos returns the absolute buffer position of
 the textarea's real cursor for a laid-out tree (see
 input_cursor_screen_pos); (0, 0) when no textarea node exists.
+
+### `pub struct ScrollState`
+
+ScrollState is a ScrollBox's scroll position (content cells hidden
+at the top/left). Offsets are clamped on every scroll operation.
+
+```v
+pub struct ScrollState {
+pub mut:
+offset_x int
+offset_y int
+}
+```
+
+### `pub fn (mut s ScrollState) scroll_by(dx int, dy int, content_w int, content_h int, view_w int, view_h int) bool`
+
+scroll_by moves the offsets by (dx, dy) clamped to
+[0, max(0, content - view)] per axis; returns true when it moved.
+
+### `pub fn (mut s ScrollState) handle_wheel(e &tui.Event, content_w int, content_h int, view_w int, view_h int) bool`
+
+handle_wheel applies a mouse_scroll event (3 cells per notch) via
+scroll_by; returns true when the position moved.
+
+### `pub fn scrollbar_geometry(content_h int, view_h int, offset_y int) (int, int)`
+
+scrollbar_geometry returns (thumb_start, thumb_len) in track cells
+for a viewport of view_h cells over content_h cells of content at
+scroll offset offset_y. Content that fits shows a full-track thumb.
+
+### `pub fn scrollbox_node(children []Node, width int, height int, state &ScrollState, content_w int, content_h int) Node`
+
+scrollbox_node builds a clipped viewport of width×height over
+content children scrolled by `state` (content_w/content_h are the
+content's full size, used for clamping geometry and the scrollbar
+on the right edge). The container is focusable with id 'scrollbox'
+and clips its subtree to its rect.
 
 ### `pub fn wrapped_text_node(text string, width int) Node`
 

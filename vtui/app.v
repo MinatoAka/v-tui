@@ -35,8 +35,12 @@ mut:
 	tui_ctx &tui.Context = unsafe { nil }
 	prev    CellBuffer
 pub mut:
-	scene         SceneFn = unsafe { nil }
-	on_key        ?KeyFn
+	scene  SceneFn = unsafe { nil }
+	on_key ?KeyFn
+	// on_key_up receives key-release events where the terminal reports
+	// them (kitty keyboard protocol); legacy terminals only ever send
+	// key_down, so handlers must not depend on releases arriving.
+	on_key_up     ?KeyFn
 	on_mouse      ?MouseFn
 	on_resize     ?ResizeFn
 	dirty_check   ?DirtyFn
@@ -87,6 +91,11 @@ fn (a &App) call_on_key(e &tui.Event) bool {
 	return cb(e)
 }
 
+fn (a &App) call_on_key_up(e &tui.Event) bool {
+	cb := a.on_key_up or { return false }
+	return cb(e)
+}
+
 fn (a &App) call_on_mouse(e &tui.Event) bool {
 	cb := a.on_mouse or { return false }
 	return cb(e)
@@ -121,6 +130,12 @@ fn (mut a App) dispatch_event(e &tui.Event) {
 	if e.typ == .resized {
 		a.dirty = true
 		a.call_on_resize(e.width, e.height)
+		return
+	}
+	if e.typ == .key_up {
+		if a.call_on_key_up(e) {
+			a.dirty = true
+		}
 		return
 	}
 	match e.typ {

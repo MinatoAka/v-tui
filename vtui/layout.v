@@ -134,6 +134,9 @@ pub mut:
 	fg         tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
 	bg         tui.Color
 	paint_bg   bool
+	// clip clips this node's whole subtree painting (fill, text,
+	// children, ring) to the node's rect.
+	clip bool
 	// ring draws a focus border around the node's rect when painted.
 	ring bool
 	// focusable marks the node as a tab stop for FocusState cycling

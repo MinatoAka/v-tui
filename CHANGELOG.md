@@ -6,6 +6,12 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+- Focus & keyboard deepening: `FocusState.handle_key` (Tab/Shift-Tab
+  cycling in the library), `App.on_key_up` for key-release events
+  (kitty terminals), and modifier word operations
+  (`handle_key_ex` on Input/Textarea: Ctrl/Alt+arrows/B/F word jumps,
+  Ctrl+W/U/A/E). The demo's Tab handling now runs through the
+  manager and its text editing through `handle_key_ex`.
 - Textarea widget: multi-line editing state (`TextareaState` with
   grapheme cursor, line merge/split, paste of multi-line chunks) and
   `textarea_node` viewport rendering that keeps the cursor line

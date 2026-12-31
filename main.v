@@ -16,6 +16,7 @@ mut:
 	focus_mgr vtui.FocusState
 	count     vtui.Signal[int]
 	tracker   vtui.Tracker
+	scroll    vtui.ScrollState
 }
 
 const indigo = tui.Color{ r: 63, g: 81, b: 181 }
@@ -76,6 +77,10 @@ fn build_tree(st &DemoState) vtui.Node {
 		]),
 	])
 	percent := int(st.progress * 100 + 0.5)
+	mut scroll_rows := []vtui.Node{}
+	for i in 0 .. 10 {
+		scroll_rows << vtui.text_node('scroll line ${i}')
+	}
 	mut right := vtui.container_node(vtui.Layout{
 		direction: .column
 		grow:      1
@@ -98,7 +103,7 @@ fn build_tree(st &DemoState) vtui.Node {
 			vtui.text_node(counter_title),
 			count_node,
 			vtui.text_node('(Up/Down or +/-)'),
-			vtui.wrapped_text_node('Long text wraps automatically to the box width, word by word.', 36),
+			vtui.scrollbox_node(scroll_rows, 36, 4, st.scroll, 36, 10),
 		]),
 	])
 	left.children[0].ring = st.focus == 0
@@ -147,12 +152,7 @@ fn demo_key(mut st &DemoState, mut app &vtui.App, e &tui.Event) bool {
 		return false
 	}
 	if e.code == .tab {
-		mut node_opt := if e.modifiers.has(.shift) {
-			st.focus_mgr.prev(&app.last_root)
-		} else {
-			st.focus_mgr.next(&app.last_root)
-		}
-		if node := node_opt {
+		if node := st.focus_mgr.handle_key(&app.last_root, e) {
 			match node.id {
 				'input' { st.focus = 0 }
 				'list' { st.focus = 1 }
@@ -170,7 +170,8 @@ fn demo_key(mut st &DemoState, mut app &vtui.App, e &tui.Event) bool {
 				st.list.handle_key(e.code)
 				return true
 			}
-			return st.input.handle_key(e.code, e.utf8)
+			return st.input.handle_key_ex(e.code, e.utf8, e.modifiers.has(.ctrl),
+				e.modifiers.has(.alt))
 		}
 		1 {
 			if e.code == .q {
@@ -215,6 +216,11 @@ fn demo_key(mut st &DemoState, mut app &vtui.App, e &tui.Event) bool {
 // App's last laid-out tree). Coordinates arrive normalized to 0-based.
 fn demo_mouse(mut st &DemoState, app &vtui.App, e &tui.Event) bool {
 	if e.typ == .mouse_scroll {
+		if hit := vtui.hit_test(&app.last_root, e.x, e.y) {
+			if hit.id == 'scrollbox' {
+				return st.scroll.handle_wheel(e, 36, 10, 36, 4)
+			}
+		}
 		if e.direction == .down {
 			st.list.handle_key(.down)
 			return true

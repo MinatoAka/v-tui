@@ -211,11 +211,18 @@ pub fn (mut b CellBuffer) set_cell(x int, y int, cell Cell) {
 // empty ch). Clipped at the right/bottom edges (a wide cluster at
 // the edge is dropped whole).
 pub fn (mut b CellBuffer) set_text(x int, y int, text string, fg tui.Color, bg tui.Color) {
+	b.set_text_clipped(x, y, text, fg, bg, 0, 0, b.width, b.height)
+}
+
+// set_text_clipped is set_text restricted to the rectangle
+// [clip_x0, clip_y0) x [clip_x1, clip_y1): graphemes outside it are
+// skipped (wide graphemes straddling an edge are dropped whole).
+pub fn (mut b CellBuffer) set_text_clipped(x int, y int, text string, fg tui.Color, bg tui.Color, clip_x0 int, clip_y0 int, clip_x1 int, clip_y1 int) {
 	mut cx := x
 	for g in split_graphemes(text) {
 		w := grapheme_width(g)
 		if w == 2 {
-			if b.in_bounds(cx, y) && b.in_bounds(cx + 1, y) {
+			if b.in_bounds(cx, y) && b.in_bounds(cx + 1, y) && cx >= clip_x0 && cx + 1 < clip_x1 && y >= clip_y0 && y < clip_y1 {
 				b.set_cell(cx, y, Cell{
 					ch: g
 					fg: fg
@@ -230,11 +237,13 @@ pub fn (mut b CellBuffer) set_text(x int, y int, text string, fg tui.Color, bg t
 			}
 			cx += 2
 		} else {
-			b.set_cell(cx, y, Cell{
-				ch: g
-				fg: fg
-				bg: bg
-			})
+			if cx >= clip_x0 && cx < clip_x1 && y >= clip_y0 && y < clip_y1 {
+				b.set_cell(cx, y, Cell{
+					ch: g
+					fg: fg
+					bg: bg
+				})
+			}
 			cx++
 		}
 	}
