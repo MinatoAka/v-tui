@@ -6,9 +6,10 @@
 import term.ui as tui
 import time
 import vtui
+import vtui.lowlevel as ll
 
 fn main() {
-	mut prev := vtui.new_cell_buffer(80, 24)
+	mut prev := ll.new_cell_buffer(80, 24)
 	mut total_changes := 0
 	iterations := 2000
 	sw := time.new_stopwatch()
@@ -24,11 +25,11 @@ fn main() {
 			vtui.list_node_window(['a', 'b', 'c', 'd', 'e'], i % 5, 20, 3),
 		])
 		vtui.layout_root(mut root, 80, 24)
-		mut b := vtui.new_cell_buffer(80, 24)
+		mut b := ll.new_cell_buffer(80, 24)
 		vtui.paint_node(mut b, root, tui.Color{})
-		changes := vtui.diff_cells(prev, b)
+		changes := ll.diff_cells(prev, b)
 		total_changes += changes.len
-		vtui.plan_runs(changes)
+		ll.plan_runs(changes)
 		prev = b
 	}
 	elapsed_ms := sw.elapsed().milliseconds()
