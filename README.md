@@ -1,11 +1,21 @@
+<div align="center">
+
 # v-tui
 
-[![CI](https://github.com/MinatoAka/v-tui/actions/workflows/ci.yml/badge.svg)](https://github.com/MinatoAka/v-tui/actions/workflows/ci.yml)
-[![License: MIT](https://img.shields.io/github/license/MinatoAka/v-tui)](LICENSE)
-[![Version](https://img.shields.io/github/v/release/MinatoAka/v-tui)](https://github.com/MinatoAka/v-tui/releases)
-[![Language: V](https://img.shields.io/badge/language-V-5d87bf)](https://vlang.org)
-![Platform](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20Termux-lightgrey)
-[![Support via Saweria](https://img.shields.io/badge/Support-Saweria-orange)](https://saweria.co/AKaAturDompet)
+**The declarative-reactive TUI framework for [V](https://vlang.org)**
+
+_cell-buffer diff renderer · flex-lite layout · widgets · signals · keyboard & mouse_
+
+<p>
+  <a href="https://github.com/MinatoAka/v-tui/actions/workflows/ci.yml"><img src="https://github.com/MinatoAka/v-tui/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/MinatoAka/v-tui" alt="License: MIT"></a>
+  <a href="https://github.com/MinatoAka/v-tui/releases"><img src="https://img.shields.io/github/v/release/MinatoAka/v-tui" alt="Version"></a>
+  <a href="https://vlang.org"><img src="https://img.shields.io/badge/language-V-5d87bf" alt="Language: V"></a>
+  <img src="https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20Termux-lightgrey" alt="Platform">
+  <a href="https://saweria.co/AKaAturDompet"><img src="https://img.shields.io/badge/Support-Saweria-orange" alt="Support via Saweria"></a>
+</p>
+
+</div>
 
 **A declarative-reactive TUI framework for [V](https://vlang.org).**
 v-tui layers a modern cell renderer on top of the stdlib `term.ui`
