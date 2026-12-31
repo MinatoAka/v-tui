@@ -20,7 +20,10 @@ mut:
 	tabs            vtui.TabsState
 	spinner         vtui.SpinnerState
 	spinner_last_ms i64
+	chart           vtui.ChartState
 }
+
+const chart_data = [1.0, 3.0, 2.0, 5.0, 4.0, 7.0, 6.0, 9.0, 8.0, 11.0]
 
 const indigo = tui.Color{ r: 63, g: 81, b: 181 }
 const dark = tui.Color{ r: 24, g: 24, b: 30 }
@@ -109,11 +112,14 @@ fn build_tree(st &DemoState) vtui.Node {
 				count_node,
 				vtui.text_node('(Up/Down or +/-, Left/Right tabs)'),
 				vtui.scrollbox_node(scroll_rows, 36, 4, st.scroll, 36, 10),
+				vtui.sparkline_node_t(chart_data, 30, st.theme),
+				vtui.gauge_node_t('RAM', st.slider.ratio(), 30, st.theme),
 			]
 		} else {
 			[
 				vtui.tabs_node_t(st.tabs, st.theme),
-				vtui.markdown_node('# About v-tui\n\n- **tabs** & spinner\n- `code_block_node` renders source\n- [docs](https://github.com/MinatoAka/v-tui)', 34),
+				vtui.markdown_node('# About v-tui\n\n- **tabs**, spinner & **chart**\n- `code_block_node` renders source\n- [docs](https://github.com/MinatoAka/v-tui)', 34),
+				vtui.chart_state_node_t(st.chart, chart_data, 34, 5, st.theme),
 			]
 		}),
 	])
@@ -288,6 +294,10 @@ fn main() {
 		if elapsed - st.spinner_last_ms >= 100 {
 			st.spinner_last_ms = elapsed
 			st.spinner.advance()
+			st.chart.advance()
+			if st.chart.reveal >= 1.0 {
+				st.chart.set_reveal(0)
+			}
 			return true
 		}
 		return false

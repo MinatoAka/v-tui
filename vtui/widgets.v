@@ -1836,3 +1836,421 @@ fn draw_ring_clip(mut b CellBuffer, node &Node, effective tui.Color, cx0 int, cy
 		}
 	}
 }
+
+// sparkline_node builds a one-row sparkline of `data` rescaled to
+// `width` columns with block ramp characters. Empty data renders a
+// blank row. Id 'sparkline'.
+pub fn sparkline_node(data []f64, width int) Node {
+	return sparkline_node_t(data, width, default_theme())
+}
+
+// sparkline_node_t is sparkline_node colored with the theme accent.
+pub fn sparkline_node_t(data []f64, width int, theme Theme) Node {
+	w := if width < 0 { 0 } else { width }
+	blocks := ['▁', '▂', '▃', '▄', '▅', '▆', '▇', '█']
+	mut text := ''
+	if data.len == 0 || w == 0 {
+		text = ' '.repeat(w)
+	} else {
+		mut minv := data[0]
+		mut maxv := data[0]
+		for v in data {
+			if v != v {
+				continue
+			}
+			if v < minv {
+				minv = v
+			}
+			if v > maxv {
+				maxv = v
+			}
+		}
+		for i in 0 .. w {
+			mut idx := int((f64(i) + 0.5) * f64(data.len) / f64(w))
+			if idx > data.len - 1 {
+				idx = data.len - 1
+			}
+			v := data[idx]
+			mut lvl := 3
+			if maxv > minv && v == v {
+				lvl = int((v - minv) / (maxv - minv) * 7.0 + 0.5)
+				if lvl < 0 {
+					lvl = 0
+				}
+				if lvl > 7 {
+					lvl = 7
+				}
+			}
+			text += blocks[lvl]
+		}
+	}
+	mut n := span_node([
+		Span{
+			text:   text
+			fg:     theme.accent
+			has_fg: true
+		},
+	])
+	n.id = 'sparkline'
+	return n
+}
+
+fn braille_plot_bit(dx int, dy int) u32 {
+	// dy is 0..3 top-to-bottom within the cell, dx is 0 (left) or 1.
+	mut table := [[u32(0x01), u32(0x08)], [u32(0x02), u32(0x10)], [u32(0x04), u32(0x20)],
+		[u32(0x40), u32(0x80)]]
+	return table[dy][dx]
+}
+
+// chart_rows renders the first `count` points of `data` (of `total`
+// points the full series will have) into `height` braille rows of
+// `width` columns. X positions always scale over `total` so an
+// animated reveal grows left-to-right within the full width.
+fn chart_rows(data []f64, total int, count int, width int, height int) []string {
+	mut rows := []string{}
+	if width <= 0 || height <= 0 {
+		return rows
+	}
+	mut bits := []u32{}
+	for _ in 0 .. width * height {
+		bits << 0
+	}
+	if count > 0 && data.len > 0 {
+		cols := width * 2
+		drows := height * 4
+		mut minv := 0.0
+		mut maxv := 0.0
+		mut have_valid := false
+		for i in 0 .. count {
+			v := data[i]
+			if v != v {
+				continue
+			}
+			if !have_valid {
+				minv = v
+				maxv = v
+				have_valid = true
+			} else {
+				if v < minv {
+					minv = v
+				}
+				if v > maxv {
+					maxv = v
+				}
+			}
+		}
+		mut prevx := 0
+		mut prevy := 0
+		mut have_prev := false
+		for i in 0 .. count {
+			v := data[i]
+			if v != v {
+				have_prev = false
+				continue
+			}
+			x := if total <= 1 { 0 } else { int(f64(i) * f64(cols - 1) / f64(total - 1) + 0.5) }
+			mut yb := 0
+			if maxv > minv {
+				yb = int((v - minv) / (maxv - minv) * f64(drows - 1) + 0.5)
+			} else {
+				yb = drows / 2
+			}
+			y := (drows - 1) - yb
+			if have_prev {
+				mut dx := x - prevx
+				if dx < 0 {
+					dx = -dx
+				}
+				mut dy := y - prevy
+				if dy < 0 {
+					dy = -dy
+				}
+				steps := if dx > dy { dx } else { dy }
+				if steps == 0 {
+					bits[(y / 4) * width + (x / 2)] |= braille_plot_bit(x % 2, y % 4)
+				} else {
+					for s in 0 .. steps + 1 {
+						px := int(f64(prevx) + f64(x - prevx) * f64(s) / f64(steps) + 0.5)
+						py := int(f64(prevy) + f64(y - prevy) * f64(s) / f64(steps) + 0.5)
+						if px >= 0 && px < cols && py >= 0 && py < drows {
+							bits[(py / 4) * width + (px / 2)] |= braille_plot_bit(px % 2, py % 4)
+						}
+					}
+				}
+			} else {
+				bits[(y / 4) * width + (x / 2)] |= braille_plot_bit(x % 2, y % 4)
+			}
+			prevx = x
+			prevy = y
+			have_prev = true
+		}
+	}
+	for cy in 0 .. height {
+		mut row := []rune{}
+		for cx in 0 .. width {
+			b := bits[cy * width + cx]
+			if b == 0 {
+				row << ` `
+			} else {
+				row << rune(0x2800 + int(b))
+			}
+		}
+		rows << row.string()
+	}
+	return rows
+}
+
+fn chart_container(rows []string, theme Theme) Node {
+	mut nodes := []Node{}
+	for row in rows {
+		nodes << span_node([
+			Span{
+				text:   row
+				fg:     theme.accent
+				has_fg: true
+				bold:   true
+			},
+		])
+	}
+	mut n := container_node(Layout{ direction: .column }, nodes)
+	n.id = 'chart'
+	return n
+}
+
+// chart_node builds a braille line chart of `data` at width×height
+// cells, colored with the default theme accent. Empty data renders
+// blank rows. Id 'chart'.
+pub fn chart_node(data []f64, width int, height int) Node {
+	return chart_node_t(data, width, height, default_theme())
+}
+
+// chart_node_t is chart_node colored with an explicit theme.
+pub fn chart_node_t(data []f64, width int, height int, theme Theme) Node {
+	return chart_container(chart_rows(data, data.len, data.len, width, height), theme)
+}
+
+// ChartState is an animated chart's reveal progress (0.0..1.0). Drive
+// it from App.on_tick: advance() per frame, the eased fraction of
+// the series is drawn left-to-right.
+pub struct ChartState {
+pub mut:
+	reveal f64
+}
+
+// new_chart_state creates a ChartState at reveal 0 (nothing drawn).
+pub fn new_chart_state() ChartState {
+	return ChartState{}
+}
+
+// set_reveal clamps and sets the raw reveal progress (0.0..1.0).
+pub fn (mut s ChartState) set_reveal(v f64) {
+	mut nv := v
+	if nv < 0 {
+		nv = 0
+	}
+	if nv > 1 {
+		nv = 1
+	}
+	s.reveal = nv
+}
+
+// advance moves the reveal forward by one frame step (1/20) and
+// returns the new raw progress.
+pub fn (mut s ChartState) advance() f64 {
+	s.set_reveal(s.reveal + 0.05)
+	return s.reveal
+}
+
+// chart_state_node builds the chart for the state's current eased
+// reveal fraction. Id 'chart'.
+pub fn chart_state_node(state &ChartState, data []f64, width int, height int) Node {
+	return chart_state_node_t(state, data, width, height, default_theme())
+}
+
+// chart_state_node_t is chart_state_node with an explicit theme.
+pub fn chart_state_node_t(state &ChartState, data []f64, width int, height int, theme Theme) Node {
+	eased := ease_out_cubic(state.reveal)
+	mut count := int(eased * f64(data.len) + 0.5)
+	if state.reveal > 0 && count < 1 && data.len > 0 {
+		count = 1
+	}
+	if count > data.len {
+		count = data.len
+	}
+	return chart_container(chart_rows(data, data.len, count, width, height), theme)
+}
+
+// gauge_node builds a labeled gauge: dim label, accent-filled bar,
+// and a percentage readout. `ratio` is clamped to 0..1. Id 'gauge'.
+pub fn gauge_node(label string, ratio f64, width int) Node {
+	return gauge_node_t(label, ratio, width, default_theme())
+}
+
+// gauge_node_t is gauge_node with an explicit theme.
+pub fn gauge_node_t(label string, ratio f64, width int, theme Theme) Node {
+	mut r := ratio
+	if r < 0 {
+		r = 0
+	}
+	if r > 1 {
+		r = 1
+	}
+	pct := int(r * 100.0 + 0.5)
+	pct_text := ' ${pct}%'
+	mut label_text := ''
+	if label.len > 0 {
+		label_text = label + ' '
+	}
+	barw := width - label_text.len - pct_text.len
+	w := if barw < 0 { 0 } else { barw }
+	filled := int(r * f64(w) + 0.5)
+	mut spans := []Span{}
+	if label_text.len > 0 {
+		spans << Span{
+			text:   label_text
+			fg:     theme.dim_fg
+			has_fg: true
+		}
+	}
+	spans << Span{
+		text:   '█'.repeat(filled) + '░'.repeat(w - filled)
+		fg:     theme.accent
+		has_fg: true
+		bold:   true
+	}
+	spans << Span{
+		text:   pct_text
+		fg:     theme.fg
+		has_fg: true
+	}
+	mut n := span_node(spans)
+	n.id = 'gauge'
+	return n
+}
+
+// CheckboxState is a checkbox's checked state. Keyboard: Space or
+// Enter toggles.
+pub struct CheckboxState {
+pub mut:
+	checked bool
+}
+
+// new_checkbox_state creates a CheckboxState with the given value.
+pub fn new_checkbox_state(checked bool) CheckboxState {
+	return CheckboxState{
+		checked: checked
+	}
+}
+
+// toggle flips the checked state.
+pub fn (mut s CheckboxState) toggle() {
+	s.checked = !s.checked
+}
+
+// handle_key toggles on Space/Enter and returns true when handled.
+pub fn (mut s CheckboxState) handle_key(code tui.KeyCode) bool {
+	if code == .space || code == .enter {
+		s.toggle()
+		return true
+	}
+	return false
+}
+
+// checkbox_node builds '[x] label' (checked, accent bold) or
+// '[ ] label' (dim). The node is focusable with id 'checkbox'.
+pub fn checkbox_node(state &CheckboxState, label string) Node {
+	return checkbox_node_t(state, label, default_theme())
+}
+
+// checkbox_node_t is checkbox_node with an explicit theme.
+pub fn checkbox_node_t(state &CheckboxState, label string, theme Theme) Node {
+	mark := if state.checked { '[x]' } else { '[ ]' }
+	mut n := text_node('${mark} ${label}')
+	if state.checked {
+		n.fg = theme.accent
+		n.bold = true
+	} else {
+		n.fg = theme.dim_fg
+	}
+	n.focusable = true
+	n.id = 'checkbox'
+	return n
+}
+
+// RadioGroupState is a radio group's options and selected index.
+// Keyboard: Up/k and Down/j move the selection (clamped, no wrap).
+pub struct RadioGroupState {
+pub mut:
+	options  []string
+	selected int
+}
+
+// new_radio_group creates a RadioGroupState; selected is clamped.
+pub fn new_radio_group(options []string, selected int) RadioGroupState {
+	mut sel := selected
+	if sel < 0 {
+		sel = 0
+	}
+	if options.len > 0 && sel > options.len - 1 {
+		sel = options.len - 1
+	}
+	return RadioGroupState{
+		options:  options
+		selected: sel
+	}
+}
+
+// handle_key moves the selection with Up/k and Down/j (clamped). It
+// returns true when the selection changed.
+pub fn (mut s RadioGroupState) handle_key(code tui.KeyCode) bool {
+	mut v := s.selected
+	if code == .up || code == .k {
+		v--
+	} else if code == .down || code == .j {
+		v++
+	} else {
+		return false
+	}
+	return s.set_selected(v)
+}
+
+// set_selected clamps and sets the selection; true when it changed.
+pub fn (mut s RadioGroupState) set_selected(i int) bool {
+	mut v := i
+	if v < 0 {
+		v = 0
+	}
+	if s.options.len > 0 && v > s.options.len - 1 {
+		v = s.options.len - 1
+	}
+	changed := v != s.selected
+	s.selected = v
+	return changed
+}
+
+// radio_group_node builds one '(●) option' / '( ) option' row per
+// option (selected in accent bold, others dim). The container is
+// focusable with id 'radiogroup'.
+pub fn radio_group_node(state &RadioGroupState) Node {
+	return radio_group_node_t(state, default_theme())
+}
+
+// radio_group_node_t is radio_group_node with an explicit theme.
+pub fn radio_group_node_t(state &RadioGroupState, theme Theme) Node {
+	mut nodes := []Node{}
+	for i, opt in state.options {
+		mut row := text_node('( ) ${opt}')
+		if i == state.selected {
+			row = text_node('(●) ${opt}')
+			row.fg = theme.accent
+			row.bold = true
+		} else {
+			row.fg = theme.dim_fg
+		}
+		nodes << row
+	}
+	mut n := container_node(Layout{ direction: .column }, nodes)
+	n.focusable = true
+	n.id = 'radiogroup'
+	return n
+}

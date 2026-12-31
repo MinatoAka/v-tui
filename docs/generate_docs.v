@@ -152,6 +152,30 @@ fn stable_titles() map[string]bool {
 		'pub fn span_node(spans []Span) Node':                                                                                                    true
 		'pub const sizing_max_content = -3':                                                                                                      true
 		'pub enum TextAlign':                                                                                                                     true
+		'pub fn sparkline_node(data []f64, width int) Node':                                                                                      true
+		'pub fn sparkline_node_t(data []f64, width int, theme Theme) Node':                                                                       true
+		'pub fn chart_node(data []f64, width int, height int) Node':                                                                              true
+		'pub fn chart_node_t(data []f64, width int, height int, theme Theme) Node':                                                               true
+		'pub struct ChartState':                                                                                                                  true
+		'pub fn new_chart_state() ChartState':                                                                                                    true
+		'pub fn (mut s ChartState) set_reveal(v f64)':                                                                                            true
+		'pub fn (mut s ChartState) advance() f64':                                                                                                true
+		'pub fn chart_state_node(state &ChartState, data []f64, width int, height int) Node':                                                     true
+		'pub fn chart_state_node_t(state &ChartState, data []f64, width int, height int, theme Theme) Node':                                      true
+		'pub fn gauge_node(label string, ratio f64, width int) Node':                                                                             true
+		'pub fn gauge_node_t(label string, ratio f64, width int, theme Theme) Node':                                                              true
+		'pub struct CheckboxState':                                                                                                               true
+		'pub fn new_checkbox_state(checked bool) CheckboxState':                                                                                  true
+		'pub fn (mut s CheckboxState) toggle()':                                                                                                  true
+		'pub fn (mut s CheckboxState) handle_key(code tui.KeyCode) bool':                                                                         true
+		'pub fn checkbox_node(state &CheckboxState, label string) Node':                                                                          true
+		'pub fn checkbox_node_t(state &CheckboxState, label string, theme Theme) Node':                                                           true
+		'pub struct RadioGroupState':                                                                                                             true
+		'pub fn new_radio_group(options []string, selected int) RadioGroupState':                                                                 true
+		'pub fn (mut s RadioGroupState) handle_key(code tui.KeyCode) bool':                                                                       true
+		'pub fn (mut s RadioGroupState) set_selected(i int) bool':                                                                                true
+		'pub fn radio_group_node(state &RadioGroupState) Node':                                                                                   true
+		'pub fn radio_group_node_t(state &RadioGroupState, theme Theme) Node':                                                                    true
 	}
 }
 

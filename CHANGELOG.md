@@ -9,6 +9,21 @@ Low-level API may change at any time.
 
 _(nothing yet)_
 
+## [1.1.0] - 2026-12-31
+
+New widgets (Stable API additions, backward compatible):
+
+- **Chart**: braille line chart (`chart_node`/`chart_node_t`),
+  one-row `sparkline_node`/`sparkline_node_t`, and `ChartState`
+  with eased reveal animation driven from `on_tick`
+  (`chart_state_node`/`chart_state_node_t`). All themed.
+- **Gauge**: labeled themed gauge with percentage readout
+  (`gauge_node`/`gauge_node_t`).
+- **Checkbox** and **RadioGroup** state widgets with keyboard
+  handling, focusable nodes, and themed variants.
+
+The demo shows the animated chart, sparkline, and gauge.
+
 ## [1.0.0] - 2026-12-31
 
 First stable release. The Stable API surface (117 declarations)

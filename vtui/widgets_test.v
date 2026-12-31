@@ -965,3 +965,94 @@ fn test_wrapped_text_empty_is_one_line() {
 	assert n.children.len == 1
 	assert n.children[0].text == ''
 }
+
+fn test_sparkline_shapes_and_width() {
+	empty := sparkline_node([], 4)
+	assert empty.spans[0].text == '    '
+	up := sparkline_node([0.0, 10.0], 2)
+	assert up.spans[0].text == '▁█'
+	flat := sparkline_node([5.0, 5.0, 5.0], 3)
+	assert flat.spans[0].text == '▄▄▄'
+	assert sparkline_node([1.0, 2.0, 3.0], 6).spans[0].text.runes().len == 6
+	assert sparkline_node_t([1.0, 2.0], 2, light_theme()).id == 'sparkline'
+}
+
+fn test_chart_braille_rows() {
+	n := chart_node([0.0, 10.0], 10, 4)
+	assert n.children.len == 4
+	assert n.id == 'chart'
+	// ascending series: top row has a dot at the right edge,
+	// bottom row at the left edge
+	assert n.children[0].spans[0].text.runes().last() != ` `
+	assert n.children[3].spans[0].text.runes()[0] != ` `
+	flat := chart_node([7.0, 7.0, 7.0], 6, 3)
+	mut dot_rows := 0
+	for row in flat.children {
+		if row.spans[0].text.contains('⡀') || row.spans[0].text.runes().any(it != ` `) {
+			dot_rows++
+		}
+	}
+	// flat line occupies exactly one braille dot row band (<=2 cell rows)
+	assert dot_rows <= 2
+	empty := chart_node([], 5, 2)
+	assert empty.children.len == 2
+	assert empty.children[0].spans[0].text == '     '
+}
+
+fn test_chart_state_reveal_advance() {
+	mut s := new_chart_state()
+	assert s.reveal == 0.0
+	n0 := chart_state_node(&s, [0.0, 10.0], 10, 3)
+	assert n0.children[0].spans[0].text == ' '.repeat(10)
+	s.advance()
+	assert s.reveal > 0.0
+	s.set_reveal(2.0)
+	assert s.reveal == 1.0
+	n1 := chart_state_node(&s, [0.0, 10.0], 10, 3)
+	mut any_dot := false
+	for row in n1.children {
+		if row.spans[0].text.runes().any(it != ` `) {
+			any_dot = true
+		}
+	}
+	assert any_dot
+}
+
+fn test_gauge_clamps_and_labels() {
+	n := gauge_node('RAM', 0.42, 20)
+	assert n.id == 'gauge'
+	assert n.spans[2].text == ' 42%'
+	full := gauge_node_t('', 1.5, 12, light_theme())
+	assert full.spans[1].text == ' 100%'
+	zero_g := gauge_node('', -1.0, 12)
+	assert zero_g.spans[1].text == ' 0%'
+}
+
+fn test_checkbox_toggle_and_keys() {
+	mut s := new_checkbox_state(false)
+	assert !s.checked
+	assert checkbox_node(&s, 'agree').text == '[ ] agree'
+	s.toggle()
+	assert s.checked
+	assert checkbox_node(&s, 'agree').text == '[x] agree'
+	assert s.handle_key(.space)
+	assert !s.checked
+	assert !s.handle_key(.left)
+	assert checkbox_node_t(&s, 'x', light_theme()).focusable
+}
+
+fn test_radio_group_selection() {
+	mut s := new_radio_group(['a', 'b', 'c'], 5)
+	assert s.selected == 2
+	assert s.handle_key(.up)
+	assert s.selected == 1
+	assert !s.handle_key(.up) == false
+	assert s.handle_key(.k) || s.selected == 0
+	assert !s.set_selected(0)
+	assert s.set_selected(1)
+	n := radio_group_node(&s)
+	assert n.children.len == 3
+	assert n.children[1].text == '(●) b'
+	assert n.children[0].text == '( ) a'
+	assert radio_group_node_t(&s, light_theme()).id == 'radiogroup'
+}

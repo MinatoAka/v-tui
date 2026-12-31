@@ -980,6 +980,139 @@ text_node.
 span_node creates a leaf node painting styled spans left-to-right;
 its intrinsic width is the sum of the spans' grapheme widths.
 
+#### `pub fn sparkline_node(data []f64, width int) Node`
+
+sparkline_node builds a one-row sparkline of `data` rescaled to
+`width` columns with block ramp characters. Empty data renders a
+blank row. Id 'sparkline'.
+
+#### `pub fn sparkline_node_t(data []f64, width int, theme Theme) Node`
+
+sparkline_node_t is sparkline_node colored with the theme accent.
+
+#### `pub fn chart_node(data []f64, width int, height int) Node`
+
+chart_node builds a braille line chart of `data` at width×height
+cells, colored with the default theme accent. Empty data renders
+blank rows. Id 'chart'.
+
+#### `pub fn chart_node_t(data []f64, width int, height int, theme Theme) Node`
+
+chart_node_t is chart_node colored with an explicit theme.
+
+#### `pub struct ChartState`
+
+ChartState is an animated chart's reveal progress (0.0..1.0). Drive
+it from App.on_tick: advance() per frame, the eased fraction of
+the series is drawn left-to-right.
+
+```v
+pub struct ChartState {
+pub mut:
+reveal f64
+}
+```
+
+#### `pub fn new_chart_state() ChartState`
+
+new_chart_state creates a ChartState at reveal 0 (nothing drawn).
+
+#### `pub fn (mut s ChartState) set_reveal(v f64)`
+
+set_reveal clamps and sets the raw reveal progress (0.0..1.0).
+
+#### `pub fn (mut s ChartState) advance() f64`
+
+advance moves the reveal forward by one frame step (1/20) and
+returns the new raw progress.
+
+#### `pub fn chart_state_node(state &ChartState, data []f64, width int, height int) Node`
+
+chart_state_node builds the chart for the state's current eased
+reveal fraction. Id 'chart'.
+
+#### `pub fn chart_state_node_t(state &ChartState, data []f64, width int, height int, theme Theme) Node`
+
+chart_state_node_t is chart_state_node with an explicit theme.
+
+#### `pub fn gauge_node(label string, ratio f64, width int) Node`
+
+gauge_node builds a labeled gauge: dim label, accent-filled bar,
+and a percentage readout. `ratio` is clamped to 0..1. Id 'gauge'.
+
+#### `pub fn gauge_node_t(label string, ratio f64, width int, theme Theme) Node`
+
+gauge_node_t is gauge_node with an explicit theme.
+
+#### `pub struct CheckboxState`
+
+CheckboxState is a checkbox's checked state. Keyboard: Space or
+Enter toggles.
+
+```v
+pub struct CheckboxState {
+pub mut:
+checked bool
+}
+```
+
+#### `pub fn new_checkbox_state(checked bool) CheckboxState`
+
+new_checkbox_state creates a CheckboxState with the given value.
+
+#### `pub fn (mut s CheckboxState) toggle()`
+
+toggle flips the checked state.
+
+#### `pub fn (mut s CheckboxState) handle_key(code tui.KeyCode) bool`
+
+handle_key toggles on Space/Enter and returns true when handled.
+
+#### `pub fn checkbox_node(state &CheckboxState, label string) Node`
+
+checkbox_node builds '[x] label' (checked, accent bold) or
+'[ ] label' (dim). The node is focusable with id 'checkbox'.
+
+#### `pub fn checkbox_node_t(state &CheckboxState, label string, theme Theme) Node`
+
+checkbox_node_t is checkbox_node with an explicit theme.
+
+#### `pub struct RadioGroupState`
+
+RadioGroupState is a radio group's options and selected index.
+Keyboard: Up/k and Down/j move the selection (clamped, no wrap).
+
+```v
+pub struct RadioGroupState {
+pub mut:
+options  []string
+selected int
+}
+```
+
+#### `pub fn new_radio_group(options []string, selected int) RadioGroupState`
+
+new_radio_group creates a RadioGroupState; selected is clamped.
+
+#### `pub fn (mut s RadioGroupState) handle_key(code tui.KeyCode) bool`
+
+handle_key moves the selection with Up/k and Down/j (clamped). It
+returns true when the selection changed.
+
+#### `pub fn (mut s RadioGroupState) set_selected(i int) bool`
+
+set_selected clamps and sets the selection; true when it changed.
+
+#### `pub fn radio_group_node(state &RadioGroupState) Node`
+
+radio_group_node builds one '(●) option' / '( ) option' row per
+option (selected in accent bold, others dim). The container is
+focusable with id 'radiogroup'.
+
+#### `pub fn radio_group_node_t(state &RadioGroupState, theme Theme) Node`
+
+radio_group_node_t is radio_group_node with an explicit theme.
+
 ## Low-level API
 
 ### vtui/cellbuffer.v
