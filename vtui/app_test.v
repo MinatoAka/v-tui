@@ -133,6 +133,26 @@ fn test_auto_focus_off_passes_tab_to_on_key() {
 	assert seen.get() == int(tui.KeyCode.tab)
 }
 
+fn test_easing_functions() {
+	assert ease_linear(0.25) == 0.25
+	assert ease_linear(-1) == 0
+	assert ease_linear(2) == 1
+	assert ease_in_cubic(0) == 0
+	assert ease_in_cubic(1) == 1
+	assert ease_in_cubic(0.5) == 0.125
+	assert ease_out_cubic(0.5) == 0.875
+	assert ease_out_cubic(800) == 1
+	assert ease_in_out_cubic(0) == 0
+	assert ease_in_out_cubic(0.5) == 0.5
+	assert ease_in_out_cubic(1) == 1
+}
+
+fn test_new_app_tick_defaults() {
+	a := new_app(fn () Node { return text_node('x') })
+	assert a.elapsed_ms == 0
+	assert a.call_on_tick(10, 10) == false
+}
+
 fn test_new_app_cursor_defaults_hidden() {
 	a := new_app(fn () Node { return text_node('x') })
 	assert !a.show_cursor

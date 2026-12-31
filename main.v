@@ -9,17 +9,17 @@ import vtui
 
 struct DemoState {
 mut:
-	input        vtui.TextareaState
-	list         vtui.ListState
-	slider       vtui.SliderState
-	focus        int // 0=input, 1=list, 2=counter (synced from FocusState)
-	count        vtui.Signal[int]
-	tracker      vtui.Tracker
-	scroll       vtui.ScrollState
-	theme        vtui.Theme
-	tabs         vtui.TabsState
-	spinner      vtui.SpinnerState
-	spinner_tick int
+	input           vtui.TextareaState
+	list            vtui.ListState
+	slider          vtui.SliderState
+	focus           int // 0=input, 1=list, 2=counter (synced from FocusState)
+	count           vtui.Signal[int]
+	tracker         vtui.Tracker
+	scroll          vtui.ScrollState
+	theme           vtui.Theme
+	tabs            vtui.TabsState
+	spinner         vtui.SpinnerState
+	spinner_last_ms i64
 }
 
 const indigo = tui.Color{ r: 63, g: 81, b: 181 }
@@ -284,17 +284,16 @@ fn main() {
 	}
 	mut app := vtui.new_app(fn [st] () vtui.Node { return build_tree(st) })
 	app.on_key = fn [mut st, mut app] (e &tui.Event) bool { return demo_key(mut st, mut app, e) }
-	app.dirty_check = fn [mut st] () bool {
-		st.spinner_tick++
-		mut dirty := false
-		if st.spinner_tick % 3 == 0 {
+	app.on_tick = fn [mut st] (elapsed i64, _ i64) bool {
+		if elapsed - st.spinner_last_ms >= 100 {
+			st.spinner_last_ms = elapsed
 			st.spinner.advance()
-			dirty = true
+			return true
 		}
-		if vtui.watch(mut st.tracker, 'count', &st.count) {
-			dirty = true
-		}
-		return dirty
+		return false
+	}
+	app.dirty_check = fn [st] () bool {
+		return vtui.watch(mut st.tracker, 'count', &st.count)
 	}
 	app.mouse_enabled = true
 	app.auto_focus = true

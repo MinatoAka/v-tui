@@ -8,6 +8,14 @@ the API is not stable and may change between versions.
 
 _(nothing yet)_
 
+## [0.15.5] - 2026-12-31
+
+- Animation clock: `App.on_tick(elapsed_ms, delta_ms)` runs every
+  frame (returning true marks dirty), `App.elapsed_ms` accumulates,
+  and cubic easing helpers (`ease_linear`, `ease_in_cubic`,
+  `ease_out_cubic`, `ease_in_out_cubic`) are provided. The demo
+  spinner now advances from the tick instead of a frame counter.
+
 ## [0.15.4] - 2026-12-31
 
 - App-integrated focus: `App.auto_focus` consumes Tab/Shift-Tab

@@ -34,6 +34,28 @@ resize event arrives. App always marks the frame dirty on resize
 regardless of this hook; it exists for apps that cache size-derived
 state of their own.
 
+### `pub type TickFn = fn (i64, i64) bool`
+
+TickFn is called once per frame with the elapsed milliseconds since
+the App started and the delta since the previous frame. Returning
+true marks the frame dirty (the usual way animations advance).
+
+### `pub fn ease_linear(t f64) f64`
+
+ease_linear returns t clamped to 0..1.
+
+### `pub fn ease_in_cubic(t f64) f64`
+
+ease_in_cubic returns t^3 clamped to 0..1.
+
+### `pub fn ease_out_cubic(t f64) f64`
+
+ease_out_cubic returns 1-(1-t)^3 clamped to 0..1.
+
+### `pub fn ease_in_out_cubic(t f64) f64`
+
+ease_in_out_cubic returns the cubic in-out easing of t clamped to 0..1.
+
 ### `pub type DirtyFn = fn () bool`
 
 DirtyFn checks external conditions (e.g. a Tracker-based Signal) and
@@ -84,6 +106,12 @@ last_root Node
 auto_focus bool
 focus_ring bool
 focus      FocusState
+// on_tick, when set, runs every frame before the dirty check.
+on_tick ?TickFn
+// elapsed_ms is the cumulative milliseconds since the first frame.
+elapsed_ms i64
+mut:
+last_tick_ms i64
 }
 ```
 

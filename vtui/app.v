@@ -1,6 +1,7 @@
 module vtui
 
 import term.ui as tui
+import time
 
 // SceneFn builds the Node tree for one frame.
 pub type SceneFn = fn () Node
@@ -22,6 +23,48 @@ pub type MouseFn = fn (&tui.Event) bool
 // regardless of this hook; it exists for apps that cache size-derived
 // state of their own.
 pub type ResizeFn = fn (int, int)
+
+// TickFn is called once per frame with the elapsed milliseconds since
+// the App started and the delta since the previous frame. Returning
+// true marks the frame dirty (the usual way animations advance).
+pub type TickFn = fn (i64, i64) bool
+
+fn clamp01(t f64) f64 {
+	if t < 0 {
+		return 0
+	}
+	if t > 1 {
+		return 1
+	}
+	return t
+}
+
+// ease_linear returns t clamped to 0..1.
+pub fn ease_linear(t f64) f64 {
+	return clamp01(t)
+}
+
+// ease_in_cubic returns t^3 clamped to 0..1.
+pub fn ease_in_cubic(t f64) f64 {
+	c := clamp01(t)
+	return c * c * c
+}
+
+// ease_out_cubic returns 1-(1-t)^3 clamped to 0..1.
+pub fn ease_out_cubic(t f64) f64 {
+	c := 1 - clamp01(t)
+	return 1 - c * c * c
+}
+
+// ease_in_out_cubic returns the cubic in-out easing of t clamped to 0..1.
+pub fn ease_in_out_cubic(t f64) f64 {
+	c := clamp01(t)
+	if c < 0.5 {
+		return 4 * c * c * c
+	}
+	d := -2 * c + 2
+	return 1 - d * d * d / 2
+}
 
 // DirtyFn checks external conditions (e.g. a Tracker-based Signal) and
 // returns true when the frame needs a redraw. Called once per frame
@@ -68,6 +111,12 @@ pub mut:
 	auto_focus bool
 	focus_ring bool
 	focus      FocusState
+	// on_tick, when set, runs every frame before the dirty check.
+	on_tick ?TickFn
+	// elapsed_ms is the cumulative milliseconds since the first frame.
+	elapsed_ms i64
+mut:
+	last_tick_ms i64
 }
 
 // new_app creates an App with the given scene builder.
@@ -96,6 +145,11 @@ fn (a &App) call_dirty_check() bool {
 fn (a &App) call_on_key(e &tui.Event) bool {
 	cb := a.on_key or { return false }
 	return cb(e)
+}
+
+fn (a &App) call_on_tick(elapsed i64, delta i64) bool {
+	cb := a.on_tick or { return false }
+	return cb(elapsed, delta)
 }
 
 fn (a &App) call_on_key_up(e &tui.Event) bool {
@@ -194,6 +248,16 @@ fn app_frame(x voidptr) {
 	if a.prev.width != width || a.prev.height != height {
 		a.tui_ctx.clear()
 		a.prev = new_cell_buffer(width, height)
+		dirty = true
+	}
+	now_ms := time.now().unix_nano() / 1_000_000
+	if a.last_tick_ms == 0 {
+		a.last_tick_ms = now_ms
+	}
+	delta := now_ms - a.last_tick_ms
+	a.last_tick_ms = now_ms
+	a.elapsed_ms += delta
+	if a.call_on_tick(a.elapsed_ms, delta) {
 		dirty = true
 	}
 	if a.check_dirty() {
