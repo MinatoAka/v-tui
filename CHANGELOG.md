@@ -8,6 +8,20 @@ the API is not stable and may change between versions.
 
 _(nothing yet)_
 
+## [0.15.9] - 2026-12-31
+
+- Race detector in CI: new `.github/workflows/race.yml` runs
+  `v -race -cc clang test ./vtui` (ThreadSanitizer, no GC) on every
+  push/PR — the evidence for 1.0 criterion B1 (green run cited in
+  `docs/1.0-criteria.md`), so the thread-safety claim for
+  `Signal`/`Task` is verified by TSan, not only by unit tests.
+- Audit backlog fixes (`docs/audit-1.0.md` BK-1..BK-4):
+  invariant-locking tests for zero-size diff/layout/scrollbar,
+  an empty-grapheme guard before `last()` in Markdown wrap
+  background carry, an explicit do-not-copy note for `Task[T]`,
+  and a locking test that `aspect_ratio == 0.0` is ignored (the
+  guards already existed).
+
 ## [0.15.8] - 2026-12-31
 
 - API surface tiers: every public declaration is now classified
