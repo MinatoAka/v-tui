@@ -6,6 +6,10 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+_(nothing yet)_
+
+## [0.15.1] - 2026-12-31
+
 - Spinner & Tabs widgets: `SpinnerState` (braille frames, `advance`/
   `current`, `spinner_node`) and `TabsState` (wrap-around
   Left/Right/h/l handling, clampable `set_selected`, `tabs_node`
