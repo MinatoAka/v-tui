@@ -883,6 +883,22 @@ fn test_tabs_node_t_uses_theme_colors() {
 	assert n.children[1].fg == theme.dim_fg
 }
 
+fn test_paint_ring_direct() {
+	mut root := box(Layout{ direction: .column }, tui.Color{ r: 63, g: 81, b: 181 }, [
+		text_node('hi'),
+	])
+	layout_root(mut root, 8, 3)
+	mut b := new_cell_buffer(8, 3)
+	paint_ring(mut b, root, tui.Color{ r: 63, g: 81, b: 181 })
+	assert b.get_cell(0, 0).ch == '+'
+	assert b.get_cell(7, 0).ch == '+'
+	assert b.get_cell(0, 2).ch == '+'
+	assert b.get_cell(4, 0).ch == '-'
+	assert b.get_cell(0, 1).ch == '|'
+	// interior untouched by the ring (no fill in this call)
+	assert b.get_cell(1, 1).ch == ' '
+}
+
 fn test_wrapped_text_empty_is_one_line() {
 	n := wrapped_text_node('', 5)
 	assert n.children.len == 1

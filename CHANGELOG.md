@@ -8,6 +8,14 @@ the API is not stable and may change between versions.
 
 _(nothing yet)_
 
+## [0.15.4] - 2026-12-31
+
+- App-integrated focus: `App.auto_focus` consumes Tab/Shift-Tab
+  before `on_key` and cycles `App.focus` over the last laid-out
+  tree; `App.focus_ring` paints the focus border around the focused
+  node each frame (via the new public `paint_ring`). The demo now
+  runs on this instead of hand-rolled focus tracking.
+
 ## [0.15.3] - 2026-12-31
 
 - Centralized theming: `Theme` palette (`vtui/theme.v`) with

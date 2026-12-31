@@ -91,6 +91,48 @@ fn test_dispatch_key_up_marks_dirty_when_handled() {
 	assert !b.dirty
 }
 
+fn test_auto_focus_consumes_tab_before_on_key() {
+	mut seen_v := signal(-1)
+	mut seen := &seen_v
+	mut root := container_node(Layout{ direction: .column }, [
+		input_node(InputState{}),
+		list_node(['x'], 0, 10),
+	])
+	layout_root(mut root, 20, 10)
+	mut a := new_app(fn () Node { return text_node('x') })
+	a.last_root = root
+	a.auto_focus = true
+	a.dirty = false
+	a.on_key = fn [seen] (e &tui.Event) bool {
+		seen.set(int(e.code))
+		return true
+	}
+	a.dispatch_event(&tui.Event{ typ: .key_down, code: .tab })
+	// App consumed the Tab itself: on_key untouched, focus advanced.
+	assert seen.get() == -1
+	assert a.focus.index == 1
+	assert a.dirty
+	a.dirty = false
+	mut mods := unsafe { tui.Modifiers(0) }
+	mods.set(.shift)
+	a.dispatch_event(&tui.Event{ typ: .key_down, code: .tab, modifiers: mods })
+	assert a.focus.index == 0
+	assert a.dirty
+}
+
+fn test_auto_focus_off_passes_tab_to_on_key() {
+	mut seen_v := signal(-1)
+	mut seen := &seen_v
+	mut a := new_app(fn () Node { return text_node('x') })
+	a.dirty = false
+	a.on_key = fn [seen] (e &tui.Event) bool {
+		seen.set(int(e.code))
+		return true
+	}
+	a.dispatch_event(&tui.Event{ typ: .key_down, code: .tab })
+	assert seen.get() == int(tui.KeyCode.tab)
+}
+
 fn test_new_app_cursor_defaults_hidden() {
 	a := new_app(fn () Node { return text_node('x') })
 	assert !a.show_cursor

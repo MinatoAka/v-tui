@@ -77,6 +77,13 @@ cursor_style int
 // last_root is the most recently laid-out scene tree (for hit_test
 // from mouse handlers); zero Node before the first frame.
 last_root Node
+// auto_focus makes the App itself consume Tab/Shift-Tab to cycle
+// `focus` through the focusable nodes of last_root before on_key
+// sees them. focus_ring additionally paints the focus border
+// around the focused node's rect after each scene paint.
+auto_focus bool
+focus_ring bool
+focus      FocusState
 }
 ```
 
@@ -1022,6 +1029,11 @@ its intrinsic width is the sum of the spans' grapheme widths.
 
 paint_node draws a node and its descendants into the buffer; text
 backgrounds inherit the nearest effective bg above them (from paint_bg).
+
+### `pub fn paint_ring(mut b CellBuffer, node &Node, effective tui.Color)`
+
+paint_ring draws the focus border around node's rect into b (full
+buffer clip), using the node's fg and the given effective bg.
 
 ## Known limitations
 

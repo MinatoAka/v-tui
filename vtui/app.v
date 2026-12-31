@@ -61,6 +61,13 @@ pub mut:
 	// last_root is the most recently laid-out scene tree (for hit_test
 	// from mouse handlers); zero Node before the first frame.
 	last_root Node
+	// auto_focus makes the App itself consume Tab/Shift-Tab to cycle
+	// `focus` through the focusable nodes of last_root before on_key
+	// sees them. focus_ring additionally paints the focus border
+	// around the focused node's rect after each scene paint.
+	auto_focus bool
+	focus_ring bool
+	focus      FocusState
 }
 
 // new_app creates an App with the given scene builder.
@@ -118,6 +125,12 @@ pub fn (mut a App) check_dirty() bool {
 
 fn (mut a App) dispatch_event(e &tui.Event) {
 	if e.typ == .key_down {
+		if a.auto_focus && e.code == .tab {
+			if _ := a.focus.handle_key(&a.last_root, e) {
+				a.dirty = true
+				return
+			}
+		}
 		if a.call_on_key(e) {
 			a.dirty = true
 			return
@@ -192,6 +205,12 @@ fn app_frame(x voidptr) {
 		a.last_root = root
 		mut b := new_cell_buffer(width, height)
 		paint_node(mut b, root, tui.Color{})
+		if a.focus_ring {
+			if focused := a.focus.current(&a.last_root) {
+				ring_bg := if focused.paint_bg { focused.bg } else { tui.Color{} }
+				paint_ring(mut b, focused, ring_bg)
+			}
+		}
 		draw_changes(mut a.tui_ctx, diff_cells(a.prev, b))
 		a.prev = b
 		a.dirty = false

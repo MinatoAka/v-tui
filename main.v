@@ -13,7 +13,6 @@ mut:
 	list         vtui.ListState
 	slider       vtui.SliderState
 	focus        int // 0=input, 1=list, 2=counter (synced from FocusState)
-	focus_mgr    vtui.FocusState
 	count        vtui.Signal[int]
 	tracker      vtui.Tracker
 	scroll       vtui.ScrollState
@@ -118,9 +117,6 @@ fn build_tree(st &DemoState) vtui.Node {
 			]
 		}),
 	])
-	left.children[0].ring = st.focus == 0
-	left.children[1].ring = st.focus == 1
-	right.children[1].ring = st.focus == 2
 	right.children[1].focusable = true
 	right.children[1].id = 'counter'
 	body := vtui.container_node(vtui.Layout{
@@ -151,6 +147,17 @@ fn build_tree(st &DemoState) vtui.Node {
 }
 
 fn demo_key(mut st &DemoState, mut app &vtui.App, e &tui.Event) bool {
+	// Focus cycling itself is owned by the App (auto_focus consumes
+	// Tab/Shift-Tab before on_key); here we only mirror the focused
+	// node's id into the demo's mode for routing keys.
+	if cur := app.focus.current(&app.last_root) {
+		match cur.id {
+			'input' { st.focus = 0 }
+			'list', 'slider' { st.focus = 1 }
+			'counter', 'tabs', 'scrollbox' { st.focus = 2 }
+			else {}
+		}
+	}
 	if st.focus == 0 {
 		cx, cy := vtui.textarea_cursor_screen_pos(&app.last_root, st.input)
 		app.show_cursor = true
@@ -162,19 +169,6 @@ fn demo_key(mut st &DemoState, mut app &vtui.App, e &tui.Event) bool {
 	}
 	if e.code == .escape {
 		return false
-	}
-	if e.code == .tab {
-		if node := st.focus_mgr.handle_key(&app.last_root, e) {
-			match node.id {
-				'input' { st.focus = 0 }
-				'list', 'slider' { st.focus = 1 }
-				'counter', 'tabs', 'scrollbox' { st.focus = 2 }
-				else {}
-			}
-			return true
-		}
-		st.focus = (st.focus + 1) % 3
-		return true
 	}
 	match st.focus {
 		0 {
@@ -303,6 +297,8 @@ fn main() {
 		return dirty
 	}
 	app.mouse_enabled = true
+	app.auto_focus = true
+	app.focus_ring = true
 	app.on_mouse = fn [mut st, app] (e &tui.Event) bool { return demo_mouse(mut st, app, e) }
 	app.title = 'v-tui demo'
 	app.run()!

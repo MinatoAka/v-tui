@@ -1675,56 +1675,69 @@ fn paint_clip(mut b CellBuffer, node &Node, inherited tui.Color, clip_x0 int, cl
 	for child in node.children {
 		paint_clip(mut b, child, effective, cx0, cy0, cx1, cy1)
 	}
-	if node.ring && node.w > 0 && node.h > 0 {
-		rx0 := if node.x > cx0 { node.x } else { cx0 }
-		ry0 := if node.y > cy0 { node.y } else { cy0 }
-		rx1 := if node.x + node.w < cx1 { node.x + node.w } else { cx1 }
-		ry1 := if node.y + node.h < cy1 { node.y + node.h } else { cy1 }
-		if node.y >= cy0 && node.y < cy1 {
-			for xx in rx0 .. rx1 {
-				b.set_cell(xx, node.y, Cell{
-					ch: '-'
+	if node.ring {
+		draw_ring_clip(mut b, node, effective, cx0, cy0, cx1, cy1)
+	}
+}
+
+// paint_ring draws the focus border around node's rect into b (full
+// buffer clip), using the node's fg and the given effective bg.
+pub fn paint_ring(mut b CellBuffer, node &Node, effective tui.Color) {
+	draw_ring_clip(mut b, node, effective, 0, 0, b.width, b.height)
+}
+
+fn draw_ring_clip(mut b CellBuffer, node &Node, effective tui.Color, cx0 int, cy0 int, cx1 int, cy1 int) {
+	if node.w <= 0 || node.h <= 0 {
+		return
+	}
+	rx0 := if node.x > cx0 { node.x } else { cx0 }
+	ry0 := if node.y > cy0 { node.y } else { cy0 }
+	rx1 := if node.x + node.w < cx1 { node.x + node.w } else { cx1 }
+	ry1 := if node.y + node.h < cy1 { node.y + node.h } else { cy1 }
+	if node.y >= cy0 && node.y < cy1 {
+		for xx in rx0 .. rx1 {
+			b.set_cell(xx, node.y, Cell{
+				ch: '-'
+				fg: node.fg
+				bg: effective
+			})
+		}
+	}
+	if node.y + node.h - 1 >= cy0 && node.y + node.h - 1 < cy1 {
+		for xx in rx0 .. rx1 {
+			b.set_cell(xx, node.y + node.h - 1, Cell{
+				ch: '-'
+				fg: node.fg
+				bg: effective
+			})
+		}
+	}
+	if node.x >= cx0 && node.x < cx1 {
+		for yy in ry0 .. ry1 {
+			b.set_cell(node.x, yy, Cell{
+				ch: '|'
+				fg: node.fg
+				bg: effective
+			})
+		}
+	}
+	if node.x + node.w - 1 >= cx0 && node.x + node.w - 1 < cx1 {
+		for yy in ry0 .. ry1 {
+			b.set_cell(node.x + node.w - 1, yy, Cell{
+				ch: '|'
+				fg: node.fg
+				bg: effective
+			})
+		}
+	}
+	for cx in [node.x, node.x + node.w - 1] {
+		for cy in [node.y, node.y + node.h - 1] {
+			if cx >= cx0 && cx < cx1 && cy >= cy0 && cy < cy1 {
+				b.set_cell(cx, cy, Cell{
+					ch: '+'
 					fg: node.fg
 					bg: effective
 				})
-			}
-		}
-		if node.y + node.h - 1 >= cy0 && node.y + node.h - 1 < cy1 {
-			for xx in rx0 .. rx1 {
-				b.set_cell(xx, node.y + node.h - 1, Cell{
-					ch: '-'
-					fg: node.fg
-					bg: effective
-				})
-			}
-		}
-		if node.x >= cx0 && node.x < cx1 {
-			for yy in ry0 .. ry1 {
-				b.set_cell(node.x, yy, Cell{
-					ch: '|'
-					fg: node.fg
-					bg: effective
-				})
-			}
-		}
-		if node.x + node.w - 1 >= cx0 && node.x + node.w - 1 < cx1 {
-			for yy in ry0 .. ry1 {
-				b.set_cell(node.x + node.w - 1, yy, Cell{
-					ch: '|'
-					fg: node.fg
-					bg: effective
-				})
-			}
-		}
-		for cx in [node.x, node.x + node.w - 1] {
-			for cy in [node.y, node.y + node.h - 1] {
-				if cx >= cx0 && cx < cx1 && cy >= cy0 && cy < cy1 {
-					b.set_cell(cx, cy, Cell{
-						ch: '+'
-						fg: node.fg
-						bg: effective
-					})
-				}
 			}
 		}
 	}
