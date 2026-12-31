@@ -1,0 +1,29 @@
+name: Race
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  race:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install deps
+        run: sudo apt-get update && sudo apt-get install -y clang make libgc-dev tcc git
+
+      - name: Build V from source
+        run: |
+          git clone --depth=1 https://github.com/vlang/v "$RUNNER_TEMP/v-src"
+          make -C "$RUNNER_TEMP/v-src"
+          echo "$RUNNER_TEMP/v-src" >> "$GITHUB_PATH"
+
+      # -race builds with ThreadSanitizer and no GC (see driver/race.v in
+      # the V source); do not add -d use_bundled_libgc here. This is the
+      # evidence for criteria B1 in docs/1.0-criteria.md — race runs stay
+      # in CI, never on the maintainer's Termux/ARM machine.
+      - name: Test vtui with race detector
+        run: v -race -cc clang test ./vtui

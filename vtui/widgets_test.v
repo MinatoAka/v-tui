@@ -949,6 +949,16 @@ fn test_paint_span_sets_cell_link() {
 	assert b.get_cell(7, 0).link == ''
 }
 
+fn test_scrollbar_geometry_zero_view_is_zero() {
+	// Audit BK-1: zero/negative view or content must not divide by 0.
+	s0, l0 := scrollbar_geometry(0, 0, 0)
+	assert s0 == 0 && l0 == 0
+	s1, l1 := scrollbar_geometry(10, 0, 0)
+	assert s1 == 0 && l1 == 0
+	s2, l2 := scrollbar_geometry(0, 5, 0)
+	assert s2 == 0 && l2 == 5
+}
+
 fn test_wrapped_text_empty_is_one_line() {
 	n := wrapped_text_node('', 5)
 	assert n.children.len == 1

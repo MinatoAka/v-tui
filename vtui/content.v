@@ -284,9 +284,15 @@ fn wrap_span_lines(spans []Span, width int) []Node {
 			st := styles[k]
 			push_span(mut line_spans, cells[k], st.fg, st.has_fg, st.bold, st.dim,
 				st.italic, st.underline, st.inverse, st.strike, st.link)
-			// carry bg through push_span's fixed empty bg via direct set
-			line_spans.last().bg = st.bg
-			line_spans.last().has_bg = st.has_bg
+			// Carry bg through push_span's fixed empty bg via direct set.
+			// Guarded: push_span early-returns on empty text, so only
+			// touch the last span when this grapheme actually pushed
+			// (graphemes from split_graphemes are non-empty today, but
+			// do not depend on that invariant here).
+			if cells[k].len > 0 {
+				line_spans.last().bg = st.bg
+				line_spans.last().has_bg = st.has_bg
+			}
 		}
 		rows << span_node(line_spans)
 		start = end

@@ -282,6 +282,18 @@ fn test_flag_is_one_wide_cell() {
 	assert grapheme_width('') == 0
 }
 
+fn test_diff_zero_size_buffers_is_empty() {
+	// Locks the invariant diff_cells relies on at the i / next.width
+	// division: zero-size buffers have no cells, so the division is
+	// never reached (audit BK-1).
+	a := new_cell_buffer(0, 0)
+	b := new_cell_buffer(0, 0)
+	assert diff_cells(&a, &b).len == 0
+	c := new_cell_buffer(0, 3)
+	d := new_cell_buffer(0, 3)
+	assert diff_cells(&c, &d).len == 0
+}
+
 fn test_text_node_width_counts_graphemes() {
 	// e + combining acute counts once; flag counts 2.
 	assert text_node('é🇮🇩').intrinsic_width == 3

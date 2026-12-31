@@ -637,6 +637,36 @@ fn test_hit_id_finds_ancestor_id() {
 	assert hit_id(&root2, 0, 0) == 'scrollbar'
 }
 
+fn test_layout_root_zero_and_negative_size() {
+	// Audit BK-1: zero/negative root sizes must not panic. Content
+	// extents clamp to 0; a non-shrinkable child (shrink defaults
+	// to 0) keeps its natural size and overflows, a shrinkable one
+	// shrinks to 0.
+	mut root := container_node(Layout{ direction: .row }, [leaf_node(4, 2)])
+	layout_root(mut root, 0, 0)
+	assert root.w == 0 && root.h == 0
+	assert root.children[0].w == 4 && root.children[0].h == 2
+	mut shrink_child := leaf_node(4, 2)
+	shrink_child.layout.shrink = 1
+	mut root2 := container_node(Layout{ direction: .row }, [shrink_child])
+	layout_root(mut root2, 0, 0)
+	assert root2.children[0].w == 0
+	mut root3 := container_node(Layout{ direction: .row }, [leaf_node(4, 2)])
+	layout_root(mut root3, -3, -2)
+	assert root3.children[0].w == 4 && root3.children[0].h == 2
+}
+
+fn test_aspect_ratio_zero_is_ignored() {
+	// Audit BK-4: all aspect derivations are guarded by
+	// aspect_ratio > 0; 0.0 must behave exactly like unset.
+	mut child := leaf_node(0, 0)
+	child.layout.width = 10
+	child.layout.aspect_ratio = 0.0
+	mut root := container_node(Layout{ direction: .row }, [child])
+	layout_root(mut root, 20, 10)
+	assert root.children[0].w == 10 && root.children[0].h == 0
+}
+
 fn test_natural_size_ignores_wrap() {
 	root := container_node(Layout{
 		direction: .row

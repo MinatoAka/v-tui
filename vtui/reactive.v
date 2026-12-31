@@ -123,7 +123,10 @@ pub fn (mut t Tracker) invalidate_all() {
 // result, then flips `done`; the UI thread polls is_done()/poll()
 // (typically from a DirtyFn or TickFn) and reads the result once the
 // done signal flips — the mutex-guarded set/get pair on `done`
-// provides the happens-before edge for `result_val`.
+// provides the happens-before edge for `result_val`. Share tasks by
+// reference (&Task[T], as spawn_task returns); copying a Task by
+// value copies the result_val/has_result snapshot while sharing the
+// done mutex, which breaks that story — do not copy.
 pub struct Task[T] {
 mut:
 	result_val T
