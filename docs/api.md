@@ -7,19 +7,50 @@
 Consumers install the library with `v install --git
 https://github.com/MinatoAka/v-tui` and import it as `v_tui.vtui`.
 
-## vtui/app.v
+## API stability tiers
 
-### `pub type SceneFn = fn () Node`
+The **public surface** of v-tui is: `App` and its callback types,
+the widgets and their state types (`ListState`, `InputState`,
+`FocusState`, `SelectionState`, `TabsState`, `SliderState`,
+`SpinnerState`, `TextareaState`, `ScrollState`), `Theme`,
+`Node`/`Layout` as used to compose a scene, hit-test/focus
+queries over a laid-out tree, text-width utilities, and the
+reactive primitives (`Signal`, `Tracker`, `Task`).
+
+- **Stable API** — the surface above. Breaking changes land
+  only in major releases once v-tui reaches 1.0; before 1.0
+  they still happen, but are called out as breaking in the
+  CHANGELOG.
+- **Low-level API** — renderer plumbing (`CellBuffer`,
+  `diff_cells`, `plan_runs`, `draw_changes`), layout
+  measurement (`natural_size`, `layout_root`), and
+  paint/geometry helpers for custom renderers and widgets.
+  Usable (see `examples/hello`), but may change at any time.
+  Some Stable signatures reference Low-level types (e.g.
+  `SelectionState.text` takes a `&CellBuffer`); that does not
+  promote the Low-level type.
+
+The split is documentary for now — V has no enforced internal
+visibility, and physically moving Low-level code into a
+submodule is deferred to the 1.0 boundary (one breaking move,
+made once). The generator fails CI when a public declaration
+is not classified, so new API always gets a conscious tier.
+
+## Stable API
+
+### vtui/app.v
+
+#### `pub type SceneFn = fn () Node`
 
 SceneFn builds the Node tree for one frame.
 
-### `pub type KeyFn = fn (&tui.Event) bool`
+#### `pub type KeyFn = fn (&tui.Event) bool`
 
 KeyFn handles one key event. It returns true when the event was
 handled and the frame needs a redraw (App marks itself dirty); false
 defers to the default behavior (Esc, and q when exit_on_q is set).
 
-### `pub type MouseFn = fn (&tui.Event) bool`
+#### `pub type MouseFn = fn (&tui.Event) bool`
 
 MouseFn handles one mouse event (down/up/drag/move/scroll). It returns
 true when handled (App marks itself dirty). The event App hands over
@@ -27,42 +58,42 @@ is a copy whose x/y are normalized to 0-based buffer coordinates
 (term.ui reports raw 1-based SGR coordinates). Hit-test handlers
 against `last_root` with hit_test.
 
-### `pub type ResizeFn = fn (int, int)`
+#### `pub type ResizeFn = fn (int, int)`
 
 ResizeFn is notified with the new terminal size (in cells) when a
 resize event arrives. App always marks the frame dirty on resize
 regardless of this hook; it exists for apps that cache size-derived
 state of their own.
 
-### `pub type TickFn = fn (i64, i64) bool`
+#### `pub type TickFn = fn (i64, i64) bool`
 
 TickFn is called once per frame with the elapsed milliseconds since
 the App started and the delta since the previous frame. Returning
 true marks the frame dirty (the usual way animations advance).
 
-### `pub fn ease_linear(t f64) f64`
+#### `pub fn ease_linear(t f64) f64`
 
 ease_linear returns t clamped to 0..1.
 
-### `pub fn ease_in_cubic(t f64) f64`
+#### `pub fn ease_in_cubic(t f64) f64`
 
 ease_in_cubic returns t^3 clamped to 0..1.
 
-### `pub fn ease_out_cubic(t f64) f64`
+#### `pub fn ease_out_cubic(t f64) f64`
 
 ease_out_cubic returns 1-(1-t)^3 clamped to 0..1.
 
-### `pub fn ease_in_out_cubic(t f64) f64`
+#### `pub fn ease_in_out_cubic(t f64) f64`
 
 ease_in_out_cubic returns the cubic in-out easing of t clamped to 0..1.
 
-### `pub type DirtyFn = fn () bool`
+#### `pub type DirtyFn = fn () bool`
 
 DirtyFn checks external conditions (e.g. a Tracker-based Signal) and
 returns true when the frame needs a redraw. Called once per frame
 from the frame callback.
 
-### `pub struct App`
+#### `pub struct App`
 
 App is the v-tui application runtime: the term.ui event loop, scene
 tree layout, painting into a CellBuffer, and drawing only changed cells.
@@ -121,7 +152,7 @@ last_tick_ms i64
 }
 ```
 
-### `pub fn new_app(scene SceneFn) &App`
+#### `pub fn new_app(scene SceneFn) &App`
 
 new_app creates an App with the given scene builder.
 
@@ -131,81 +162,28 @@ pointer still aliases the same pointee, keeping mutations visible
 across callbacks. Capturing a Signal value directly would snapshot
 a stale copy.
 
-### `pub fn (mut a App) mark_dirty()`
+#### `pub fn (mut a App) mark_dirty()`
 
 mark_dirty flags the next frame for a redraw.
 
-### `pub fn (mut a App) check_dirty() bool`
+#### `pub fn (mut a App) check_dirty() bool`
 
 check_dirty returns true when the dirty flag is set or dirty_check
 reports a change. dirty_check is only called when the flag is clear
 (short-circuit), so signal versions are never consumed spuriously.
 
-### `pub fn (mut a App) run() !`
+#### `pub fn (mut a App) run() !`
 
 run starts the event loop (blocks until Esc/q or on_key exits itself).
 
-## vtui/cellbuffer.v
+### vtui/cellbuffer.v
 
-### `pub struct Cell`
-
-Cell is one screen cell: the grapheme cluster drawn there (one or
-more runes: a base rune plus combining marks, ZWJ sequences,
-variation selectors, skin tones, ...), plus its colors.
-cont=true marks the second (continuation) cell of a double-width
-grapheme; continuation cells carry an empty ch and are not drawn.
-
-```v
-pub struct Cell {
-pub mut:
-ch        string    = ' '
-fg        tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
-bg        tui.Color
-bold      bool
-dim       bool
-italic    bool
-underline bool
-inverse   bool
-strike    bool
-cont      bool
-// link is an OSC 8 hyperlink target ('' = none); draw_changes
-// emits the hyperlink sequences around runs carrying one.
-link string
-}
-```
-
-### `pub fn blank_cell() Cell`
-
-blank_cell returns the default blank cell (space, white fg, black bg).
-
-### `pub struct CellBuffer`
-
-CellBuffer is a fixed-size, row-major cell buffer holding one frame.
-
-```v
-pub struct CellBuffer {
-pub mut:
-width  int
-height int
-cells  []Cell
-}
-```
-
-### `pub fn new_cell_buffer(width int, height int) CellBuffer`
-
-new_cell_buffer creates a width×height buffer filled with blank_cell.
-Negative dimensions are treated as 0.
-
-### `pub fn (b &CellBuffer) get_cell(x int, y int) Cell`
-
-get_cell returns the cell at (x, y); out of bounds returns blank_cell.
-
-### `pub fn rune_width(r rune) int`
+#### `pub fn rune_width(r rune) int`
 
 rune_width returns the column width of a rune: 2 for CJK/emoji
 (fullwidth), 0 for control and combining marks, 1 otherwise.
 
-### `pub fn split_graphemes(s string) []string`
+#### `pub fn split_graphemes(s string) []string`
 
 split_graphemes splits s into grapheme clusters: a base rune plus any
 following combining marks, variation selectors, skin-tone modifiers,
@@ -213,111 +191,21 @@ or keycap marks; regional-indicator pairs (flags); and ZWJ chains
 (base ZWJ base ...). This is a pragmatic subset of UAX #29 covering
 the sequences terminals render as one glyph.
 
-### `pub fn grapheme_width(g string) int`
+#### `pub fn grapheme_width(g string) int`
 
 grapheme_width returns the column width of one grapheme cluster:
 2 for wide bases, ZWJ sequences, VS16 emoji presentation and
 regional-indicator pairs; 1 for a lone combining cluster; 0 for ''.
 
-### `pub fn (mut b CellBuffer) set_cell(x int, y int, cell Cell)`
+### vtui/content.v
 
-set_cell writes the cell at (x, y); out of bounds is a no-op (clipped).
-Overwriting half of a double-width pair clears the other half to a
-space carrying the new cell's style.
-
-### `pub fn (mut b CellBuffer) set_text(x int, y int, text string, fg tui.Color, bg tui.Color)`
-
-set_text writes a string starting at (x, y) with a uniform fg/bg.
-The text is split into grapheme clusters (see split_graphemes);
-wide clusters occupy two cells (the second tagged cont with an
-empty ch). Clipped at the right/bottom edges (a wide cluster at
-the edge is dropped whole).
-
-### `pub fn (mut b CellBuffer) set_text_clipped(x int, y int, text string, fg tui.Color, bg tui.Color, clip_x0 int, clip_y0 int, clip_x1 int, clip_y1 int)`
-
-set_text_clipped is set_text restricted to the rectangle
-[clip_x0, clip_y0) x [clip_x1, clip_y1): graphemes outside it are
-skipped (wide graphemes straddling an edge are dropped whole).
-
-### `pub fn (mut b CellBuffer) fill_rect(x int, y int, w int, h int, cell Cell)`
-
-fill_rect fills the rectangle (x, y, w, h) with `cell`; clipped to the buffer.
-
-### `pub fn (mut b CellBuffer) clear(cell Cell)`
-
-clear fills the whole buffer with `cell`.
-
-### `pub fn (b &CellBuffer) clone() CellBuffer`
-
-clone returns a copy of the buffer (the cell slice is copied too).
-
-### `pub struct Change`
-
-Change is one changed cell at position (x, y).
-
-```v
-pub struct Change {
-pub:
-x    int
-y    int
-cell Cell
-}
-```
-
-### `pub fn diff_cells(prev &CellBuffer, next &CellBuffer) []Change`
-
-diff_cells computes the cells that changed from prev to next, in
-row-major order. When the sizes differ, every cell of next is
-reported (full repaint).
-
-### `pub struct DrawRun`
-
-DrawRun is one maximal run of adjacent same-style changed cells on a
-row, ready to be written with a single draw_text. Continuation cells
-of wide graphemes contribute no text (the glyph spans both columns).
-
-```v
-pub struct DrawRun {
-pub:
-x         int
-y         int
-text      string
-fg        tui.Color
-bg        tui.Color
-bold      bool
-dim       bool
-italic    bool
-underline bool
-inverse   bool
-strike    bool
-link      string
-}
-```
-
-### `pub fn plan_runs(changes []Change) []DrawRun`
-
-plan_runs groups changes into draw runs (pure; no terminal involved).
-Runs break on row change, style change, or a gap in x. Runs whose
-text would be empty (only continuation cells) are dropped.
-
-### `pub fn draw_changes(mut ctx &tui.Context, changes []Change)`
-
-draw_changes draws changes to ctx via plan_runs, emitting only the
-style sequences that actually change between consecutive runs
-(full reset + colors only when bold must turn off or at the start).
-Note: term.ui forwards coordinates raw to CUP (1-based, 0->1), so the
-buffer's 0-based coordinates must be +1 here. This is the sole L0
-drawing adapter; all primitive draw calls go through this function.
-
-## vtui/content.v
-
-### `pub fn code_block_node(code string, line_numbers bool) Node`
+#### `pub fn code_block_node(code string, line_numbers bool) Node`
 
 code_block_node renders source code with simple syntax highlighting
 (comments, strings, keywords, numbers, types). With line_numbers it
 prefixes each line with its dim right-aligned number.
 
-### `pub fn markdown_node(md string, width int) Node`
+#### `pub fn markdown_node(md string, width int) Node`
 
 markdown_node renders a Markdown subset: ATX headings (`#` .. `######`,
 bold blue), fenced code blocks (``` lines omitted, contents tokenized
@@ -325,9 +213,9 @@ like code_block_node), `- `/`* ` bullets, and inline **bold**, *italic*,
 and `code` spans. Other lines are paragraphs. With width > 0 lines
 hard-wrap by grapheme columns (no word-boundary search).
 
-## vtui/layout.v
+### vtui/layout.v
 
-### `pub enum Direction`
+#### `pub enum Direction`
 
 Direction is a container node's main-axis direction.
 
@@ -338,7 +226,7 @@ row
 }
 ```
 
-### `pub enum Justify`
+#### `pub enum Justify`
 
 Justify placement of children along the main axis when leftover space
 is not consumed by grow.
@@ -351,7 +239,7 @@ end
 }
 ```
 
-### `pub enum Align`
+#### `pub enum Align`
 
 Align is the placement/sizing of children along the cross axis.
 
@@ -364,23 +252,29 @@ stretch
 }
 ```
 
-### `pub const sizing_min_content = -2`
+#### `pub const sizing_min_content = -2`
 
 sizing_min_content as a width/height value: size to the smallest
 non-overflowing size (see min_content_size).
 
+#### `pub const sizing_max_content = -3`
+
+sizing_max_content as a width/height value: size to the natural
+single-line size (same as auto for containers, explicit for leaves).
+
+#### `pub enum TextAlign`
+
+TextAlign is horizontal alignment of a node's text within its rect.
+
 ```v
-pub const sizing_min_content = -2
-
-// sizing_max_content as a width/height value: size to the natural
-// single-line size (same as auto for containers, explicit for leaves).
-pub const sizing_max_content = -3
-
-// TextAlign is horizontal alignment of a node's text within its rect.
-pub enum TextAlign
+pub enum TextAlign {
+left
+center
+right
+}
 ```
 
-### `pub struct Span`
+#### `pub struct Span`
 
 Span is one styled run inside a node's spans payload. A span's fg/bg
 apply only when has_fg/has_bg are set; otherwise they inherit the
@@ -406,7 +300,7 @@ link string
 }
 ```
 
-### `pub struct Layout`
+#### `pub struct Layout`
 
 Layout holds one node's layout properties.
 width/height are explicit when >= 0, sizing_min_content (-2) or
@@ -466,7 +360,7 @@ align          Align   = .start
 }
 ```
 
-### `pub struct Node`
+#### `pub struct Node`
 
 Node is a layout-tree node: a container (has children) or a leaf
 (intrinsic size). x/y/w/h is the laid-out rect (absolute).
@@ -511,81 +405,62 @@ strike    bool
 }
 ```
 
-### `pub fn leaf_node(width int, height int) Node`
+#### `pub fn leaf_node(width int, height int) Node`
 
 leaf_node creates a leaf node with intrinsic size width×height.
 
-### `pub fn text_node(text string) Node`
+#### `pub fn text_node(text string) Node`
 
 text_node creates a leaf node holding one line of text; its intrinsic
 width is the sum of the runes' column widths (CJK/emoji = 2).
 
-### `pub fn container_node(layout Layout, children []Node) Node`
+#### `pub fn container_node(layout Layout, children []Node) Node`
 
 container_node creates a container node with the given layout and children.
 
-### `pub fn (l &Layout) pad_top() int`
+#### `pub fn (l &Layout) pad_top() int`
 
 pad_top returns the effective top padding (per-side wins over uniform).
 
-### `pub fn (l &Layout) pad_right() int`
+#### `pub fn (l &Layout) pad_right() int`
 
-### `pub fn (l &Layout) pad_bottom() int`
+#### `pub fn (l &Layout) pad_bottom() int`
 
-### `pub fn (l &Layout) pad_left() int`
+#### `pub fn (l &Layout) pad_left() int`
 
-### `pub fn (l &Layout) mar_top() int`
+#### `pub fn (l &Layout) mar_top() int`
 
-### `pub fn (l &Layout) mar_right() int`
+#### `pub fn (l &Layout) mar_right() int`
 
-### `pub fn (l &Layout) mar_bottom() int`
+#### `pub fn (l &Layout) mar_bottom() int`
 
-### `pub fn (l &Layout) mar_left() int`
+#### `pub fn (l &Layout) mar_left() int`
 
-### `pub fn natural_size(node &Node) (int, int)`
-
-natural_size measures a node's natural size: leaves from their
-intrinsic size, containers from the sum/max of children (+ padding);
-explicit sizes override the measured result.
-
-### `pub fn min_content_size(node &Node) (int, int)`
-
-min_content_size measures the smallest non-overflowing size: text
-leaves take their longest word, other leaves their intrinsic size,
-containers combine children's min-content sizes (single line, plus
-gap and padding). Absolute children are excluded, as in
-natural_size. Explicit width/height override per axis; min/max
-clamps apply last.
-
-### `pub fn layout_root(mut root Node, width int, height int)`
-
-layout_root lays out the tree with the root at rect (0, 0, width, height).
-
-### `pub fn focusable_nodes(root &Node) []&Node`
+#### `pub fn focusable_nodes(root &Node) []&Node`
 
 focusable_nodes collects focusable nodes in pre-order (the tab
 order a FocusState cycles through).
 
-### `pub fn find_by_id(root &Node, id string) ?&Node`
+#### `pub fn find_by_id(root &Node, id string) ?&Node`
 
 find_by_id returns the first node (pre-order) with the given id,
 or none when no node carries it.
 
-### `pub fn hit_id(root &Node, x int, y int) string`
+#### `pub fn hit_id(root &Node, x int, y int) string`
 
 hit_id returns the id of the deepest hit node that has one,
 searching upward through its ancestors; '' when nothing with an
 id is hit (or the point is outside the tree).
 
-### `pub fn hit_test(node &Node, x int, y int) ?&Node`
+#### `pub fn hit_test(node &Node, x int, y int) ?&Node`
 
 hit_test returns the deepest node containing point (x, y) in absolute
 buffer coordinates, or none when the point is outside `node`.
 Later children win over earlier ones (they paint on top).
 
-## vtui/reactive.v
+### vtui/reactive.v
 
-### `pub struct Signal[T]`
+#### `pub struct Signal[T]`
 
 Signal[T] is a reactive value: get/set, with a version that increments
 whenever the value changes. T must be comparable (==) — numbers,
@@ -602,30 +477,30 @@ version u64
 }
 ```
 
-### `pub fn signal[T](initial T) Signal[T]`
+#### `pub fn signal[T](initial T) Signal[T]`
 
 signal creates a new Signal holding `initial` (version 0).
 
-### `pub fn (mut s Signal[T]) get() T`
+#### `pub fn (mut s Signal[T]) get() T`
 
 get returns the current value.
 
-### `pub fn (mut s Signal[T]) set(new_value T) bool`
+#### `pub fn (mut s Signal[T]) set(new_value T) bool`
 
 set writes a new value; it returns true and increments the version
 only when the value actually changes.
 
-### `pub fn (mut s Signal[T]) update(f fn (T) T) T`
+#### `pub fn (mut s Signal[T]) update(f fn (T) T) T`
 
 update atomically applies f to the current value (same change
 semantics as set) and returns the new value. f runs under the lock
 and must not access this signal.
 
-### `pub fn (mut s Signal[T]) version() u64`
+#### `pub fn (mut s Signal[T]) version() u64`
 
 version returns the signal version (increments on every value change).
 
-### `pub struct Tracker`
+#### `pub struct Tracker`
 
 Tracker records the last-seen version of each watched signal, by name.
 Usage pattern in a frame callback: re-render only when watch returns
@@ -639,21 +514,21 @@ versions map[string]u64
 }
 ```
 
-### `pub fn new_tracker() Tracker`
+#### `pub fn new_tracker() Tracker`
 
 new_tracker creates an empty Tracker (the first watch always returns true).
 
-### `pub fn watch[T](mut t Tracker, name string, s &Signal[T]) bool`
+#### `pub fn watch[T](mut t Tracker, name string, s &Signal[T]) bool`
 
 watch checks the signal named `name`: true when its version changed
 since the last check (or it was never watched), then records the version.
 
-### `pub fn (mut t Tracker) invalidate_all()`
+#### `pub fn (mut t Tracker) invalidate_all()`
 
 invalidate_all makes the next watch for every name return true again
 (e.g. after a resize).
 
-### `pub struct Task[T]`
+#### `pub struct Task[T]`
 
 Task[T] is a one-shot background computation spawned with
 spawn_task. The worker runs `work` on its own thread, stores the
@@ -671,22 +546,22 @@ done       Signal[bool]
 }
 ```
 
-### `pub fn spawn_task[T](work fn () T) &Task[T]`
+#### `pub fn spawn_task[T](work fn () T) &Task[T]`
 
 spawn_task starts `work` on a new thread and returns the task handle.
 
-### `pub fn (t &Task[T]) is_done() bool`
+#### `pub fn (t &Task[T]) is_done() bool`
 
 is_done reports whether the worker has finished.
 
-### `pub fn (mut t Task[T]) poll() ?T`
+#### `pub fn (mut t Task[T]) poll() ?T`
 
 poll returns the result once done, or none while still running (or
 if the worker somehow finished without a result).
 
-## vtui/theme.v
+### vtui/theme.v
 
-### `pub struct Theme`
+#### `pub struct Theme`
 
 Theme groups the palette widgets use for their chrome (selection,
 dimmed text, accents, borders), so apps can restyle every widget
@@ -704,31 +579,31 @@ border    tui.Color = tui.Color{ r: 120, g: 120, b: 120 }
 }
 ```
 
-### `pub fn default_theme() Theme`
+#### `pub fn default_theme() Theme`
 
 default_theme returns the standard dark theme explicit (same values
 as the struct defaults).
 
-### `pub fn light_theme() Theme`
+#### `pub fn light_theme() Theme`
 
 light_theme returns a light-background variant of the palette.
 
-## vtui/widgets.v
+### vtui/widgets.v
 
-### `pub fn box(layout Layout, bg tui.Color, children []Node) Node`
+#### `pub fn box(layout Layout, bg tui.Color, children []Node) Node`
 
 box is a container widget with a painted background (paint_bg on).
 
-### `pub fn text_label(text string, fg tui.Color) Node`
+#### `pub fn text_label(text string, fg tui.Color) Node`
 
 text_label is a text widget with a specific fg color.
 
-### `pub fn progress_bar(width int, ratio f64) Node`
+#### `pub fn progress_bar(width int, ratio f64) Node`
 
 progress_bar builds a text bar of width `width` inside brackets:
 '#' filled according to ratio (clamped to 0..1, rounded to nearest cell).
 
-### `pub struct SliderState`
+#### `pub struct SliderState`
 
 SliderState is an interactive range widget's state: a value within
 [min, max], optionally snapped to `step` above min (step <= 0 means
@@ -745,40 +620,40 @@ step  f64
 }
 ```
 
-### `pub fn new_slider_state(min f64, max f64, step f64, value f64) SliderState`
+#### `pub fn new_slider_state(min f64, max f64, step f64, value f64) SliderState`
 
 new_slider_state creates a slider over [min, max] starting at value
 (clamped and snapped like set_value).
 
-### `pub fn (s &SliderState) ratio() f64`
+#### `pub fn (s &SliderState) ratio() f64`
 
 ratio returns the value normalized to 0..1 (0 when max <= min).
 
-### `pub fn (mut s SliderState) set_value(v f64) bool`
+#### `pub fn (mut s SliderState) set_value(v f64) bool`
 
 set_value clamps to [min, max] and snaps to the step grid from min
 when step > 0. It returns true when the value changed.
 
-### `pub fn (mut s SliderState) adjust(delta f64) bool`
+#### `pub fn (mut s SliderState) adjust(delta f64) bool`
 
 adjust moves the value by delta (through set_value).
 
-### `pub fn (mut s SliderState) handle_key(code tui.KeyCode) bool`
+#### `pub fn (mut s SliderState) handle_key(code tui.KeyCode) bool`
 
 handle_key applies arrows/Home/End/PageUp/PageDown to the value.
 
-### `pub fn (mut s SliderState) handle_mouse(e &tui.Event, box_x int, width int) bool`
+#### `pub fn (mut s SliderState) handle_mouse(e &tui.Event, box_x int, width int) bool`
 
 handle_mouse sets the value from a click/drag on the slider track:
 x is the event's 0-based column, box_x the track's first cell (the
 '['), width the total node width including brackets.
 
-### `pub fn slider_node(state &SliderState, width int) Node`
+#### `pub fn slider_node(state &SliderState, width int) Node`
 
 slider_node builds the slider's bar (like progress_bar at the
 state's ratio) as a focusable node with id 'slider'.
 
-### `pub fn table_node(headers []string, rows [][]string, col_widths []int) Node`
+#### `pub fn table_node(headers []string, rows [][]string, col_widths []int) Node`
 
 table_node builds a simple table: a bold header row, a separator
 row, then one row per entry, with columns separated by a single
@@ -787,7 +662,7 @@ fall back to the widest cell in that column. Cell text is truncated
 to its column width (grapheme-safe). Row entries shorter than the
 header are padded with empty cells; extra cells are ignored.
 
-### `pub struct SpinnerState`
+#### `pub struct SpinnerState`
 
 SpinnerState is a loading spinner's state: animation frame index into
 `frames` (empty means the default braille set) plus an active flag.
@@ -801,25 +676,25 @@ active bool = true
 }
 ```
 
-### `pub fn new_spinner() SpinnerState`
+#### `pub fn new_spinner() SpinnerState`
 
 new_spinner creates an active spinner at frame 0 with default frames.
 
-### `pub fn (s &SpinnerState) current() string`
+#### `pub fn (s &SpinnerState) current() string`
 
 current returns the current frame symbol ('' when inactive).
 
-### `pub fn (mut s SpinnerState) advance() string`
+#### `pub fn (mut s SpinnerState) advance() string`
 
 advance moves to the next frame and returns its symbol ('' when
 inactive, without moving).
 
-### `pub fn spinner_node(state &SpinnerState, label string) Node`
+#### `pub fn spinner_node(state &SpinnerState, label string) Node`
 
 spinner_node builds the spinner's text node ('<frame> <label>').
 Inactive spinners render just the label. Id 'spinner'.
 
-### `pub struct TabsState`
+#### `pub struct TabsState`
 
 TabsState is a tab strip's state: labels and the selected index.
 
@@ -831,30 +706,30 @@ selected int
 }
 ```
 
-### `pub fn new_tabs_state(labels []string) TabsState`
+#### `pub fn new_tabs_state(labels []string) TabsState`
 
 new_tabs_state creates a TabsState over labels, selected index 0.
 
-### `pub fn (mut s TabsState) handle_key(code tui.KeyCode) bool`
+#### `pub fn (mut s TabsState) handle_key(code tui.KeyCode) bool`
 
 handle_key moves the selection with Right/l and Left/h (wrapping).
 It returns true when the selection changed.
 
-### `pub fn (mut s TabsState) set_selected(i int) bool`
+#### `pub fn (mut s TabsState) set_selected(i int) bool`
 
 set_selected clamps into range; returns true when it changed.
 
-### `pub fn tabs_node(state &TabsState) Node`
+#### `pub fn tabs_node(state &TabsState) Node`
 
 tabs_node builds the tab strip row: the selected label is bold on
 indigo, others dim; each label node carries id 'tab:<index>'.
 The container is focusable with id 'tabs'.
 
-### `pub fn tabs_node_t(state &TabsState, theme Theme) Node`
+#### `pub fn tabs_node_t(state &TabsState, theme Theme) Node`
 
 tabs_node_t is tabs_node with an explicit theme for selection colors.
 
-### `pub struct ListState`
+#### `pub struct ListState`
 
 ListState is the List widget's state: items and the selected index.
 
@@ -866,16 +741,16 @@ selected int
 }
 ```
 
-### `pub fn new_list_state(items []string) ListState`
+#### `pub fn new_list_state(items []string) ListState`
 
 new_list_state creates a ListState from items; selected starts at 0.
 
-### `pub fn (mut s ListState) handle_key(code tui.KeyCode) bool`
+#### `pub fn (mut s ListState) handle_key(code tui.KeyCode) bool`
 
 handle_key moves the selection with Up/k and Down/j (clamped, no wrap).
 It returns true when the selection changed.
 
-### `pub struct FocusState`
+#### `pub struct FocusState`
 
 FocusState tracks the focused node as an index into the focusable
 nodes of the current tree (focusable_nodes order). It tolerates
@@ -889,58 +764,52 @@ index int
 }
 ```
 
-### `pub fn (mut f FocusState) current(root &Node) ?&Node`
+#### `pub fn (mut f FocusState) current(root &Node) ?&Node`
 
 current returns the currently focused node, or none when the tree
 has no focusable nodes.
 
-### `pub fn (mut f FocusState) next(root &Node) ?&Node`
+#### `pub fn (mut f FocusState) next(root &Node) ?&Node`
 
 next advances focus to the following focusable node (wrapping) and
 returns it, or none when there are no focusable nodes.
 
-### `pub fn (mut f FocusState) prev(root &Node) ?&Node`
+#### `pub fn (mut f FocusState) prev(root &Node) ?&Node`
 
 prev moves focus to the preceding focusable node (wrapping) and
 returns it, or none when there are no focusable nodes.
 
-### `pub fn (mut f FocusState) handle_key(root &Node, e &tui.Event) ?&Node`
+#### `pub fn (mut f FocusState) handle_key(root &Node, e &tui.Event) ?&Node`
 
 handle_key applies Tab/Shift-Tab focus cycling for a key event:
 Tab moves forward, Shift-Tab backward (wrapping). It returns the
 newly focused node, or none when the event is not a Tab key or the
 tree has no focusable nodes.
 
-### `pub fn list_node(items []string, selected int, width int) Node`
+#### `pub fn list_node(items []string, selected int, width int) Node`
 
 list_node builds a column Node with one row per item; the selected row
 is marked with '> ' on an indigo background.
 
-### `pub fn list_node_t(items []string, selected int, width int, theme Theme) Node`
+#### `pub fn list_node_t(items []string, selected int, width int, theme Theme) Node`
 
 list_node_t is list_node with an explicit theme for selection colors.
 
-### `pub fn list_window_range(item_count int, selected int, height int) (int, int)`
-
-list_window_range returns the [start, end) item window of the given
-height that shows `selected`, centered when possible and clamped to
-the item bounds. Height <= 0 or an empty list yields an empty range.
-
-### `pub fn (s &ListState) visible_range(height int) (int, int)`
+#### `pub fn (s &ListState) visible_range(height int) (int, int)`
 
 visible_range returns the window of this list state for `height` rows.
 
-### `pub fn list_node_window(items []string, selected int, width int, height int) Node`
+#### `pub fn list_node_window(items []string, selected int, width int, height int) Node`
 
 list_node_window builds a scrolling List: only the `height`-row window
 around the selection is materialized (same styling as list_node).
 Height <= 0 falls back to list_node.
 
-### `pub fn list_node_window_t(items []string, selected int, width int, height int, theme Theme) Node`
+#### `pub fn list_node_window_t(items []string, selected int, width int, height int, theme Theme) Node`
 
 list_node_window_t is list_node_window with an explicit theme.
 
-### `pub struct InputState`
+#### `pub struct InputState`
 
 InputState is the single-line Input widget's state: text and cursor
 position as a grapheme-cluster index (0..cluster count), so cursor
@@ -955,7 +824,7 @@ cursor int
 }
 ```
 
-### `pub fn (mut s InputState) handle_key(code tui.KeyCode, input string) bool`
+#### `pub fn (mut s InputState) handle_key(code tui.KeyCode, input string) bool`
 
 handle_key applies one key event: backspace/delete erase whole
 grapheme clusters, left/right/home/end move by cluster, enter is
@@ -963,34 +832,25 @@ consumed unchanged, and text (utf8/ascii from the event) is inserted
 at the cursor as whole clusters. It returns true when the state
 changed or enter was pressed.
 
-### `pub fn (mut s InputState) handle_key_ex(code tui.KeyCode, input string, ctrl bool, alt bool) bool`
+#### `pub fn (mut s InputState) handle_key_ex(code tui.KeyCode, input string, ctrl bool, alt bool) bool`
 
 handle_key_ex is handle_key plus modifier shortcuts: Ctrl/Alt+Left
 and Ctrl/Right word jumps (Alt+B/F likewise), Ctrl+W delete word
 back, Ctrl+U delete to start, Ctrl+A/E home/end. Without the
 relevant modifiers it delegates to handle_key unchanged.
 
-### `pub fn input_node(state &InputState) Node`
+#### `pub fn input_node(state &InputState) Node`
 
 input_node builds a text Node showing the input contents with the
 cursor '_' inserted at the cursor's grapheme position.
 
-### `pub fn input_node_width(state &InputState, width int) Node`
+#### `pub fn input_node_width(state &InputState, width int) Node`
 
 input_node_width builds an Input node constrained to a `width`-column
 viewport: the visible slice always contains the cursor (shown as '_').
 Width <= 0 falls back to input_node.
 
-### `pub fn input_cursor_screen_pos(root &Node, state &InputState) (int, int)`
-
-input_cursor_screen_pos returns the absolute buffer position of the
-input's real cursor for a laid-out tree, to drive App's visible
-cursor (show_cursor). It locates the 'input' node and offsets by the
-widths of the grapheme clusters before the cursor. Accurate for
-plain input_node trees; viewport-windowed nodes may differ when
-scrolled. Returns (0, 0) when no input node exists.
-
-### `pub struct TextareaState`
+#### `pub struct TextareaState`
 
 TextareaState is the multi-line Textarea widget's state: text plus a
 cursor as (line, grapheme column). All editing stays grapheme-whole.
@@ -1004,7 +864,7 @@ cursor_col  int
 }
 ```
 
-### `pub fn (mut s TextareaState) handle_key(code tui.KeyCode, input string) bool`
+#### `pub fn (mut s TextareaState) handle_key(code tui.KeyCode, input string) bool`
 
 handle_key applies one key event to the textarea: enter inserts a
 line break, backspace/delete erase whole graphemes (merging lines at
@@ -1013,20 +873,13 @@ column to the target line). Text input (one event chunk, may contain
 newlines from paste) is inserted at the cursor. Returns true when
 the state changed or enter was pressed.
 
-### `pub fn (mut s TextareaState) handle_key_ex(code tui.KeyCode, input string, ctrl bool, alt bool) bool`
+#### `pub fn (mut s TextareaState) handle_key_ex(code tui.KeyCode, input string, ctrl bool, alt bool) bool`
 
 handle_key_ex is handle_key plus modifier word operations within
 the cursor line: Ctrl/Alt+Left/Right (Alt+B/F) word jumps, Ctrl+W
 delete word back, Ctrl+U delete to line start, Ctrl+A/E home/end.
 
-### `pub fn textarea_visible_start(state &TextareaState, height int) int`
-
-textarea_visible_start returns the first visible line index for a
-viewport of `height` lines: the cursor line is kept inside by
-anchoring the window's bottom at the cursor when scrolled down,
-and at the top otherwise.
-
-### `pub fn textarea_node(state &TextareaState, width int, height int) Node`
+#### `pub fn textarea_node(state &TextareaState, width int, height int) Node`
 
 textarea_node builds a multi-line Textarea node: a column of the
 visible `height` lines (window keeps the cursor line visible) with
@@ -1034,13 +887,7 @@ the '_' cursor marker on the cursor line. The container carries
 explicit width/height; lines longer than width paint past the edge
 (no horizontal scrolling in this MVP).
 
-### `pub fn textarea_cursor_screen_pos(root &Node, state &TextareaState) (int, int)`
-
-textarea_cursor_screen_pos returns the absolute buffer position of
-the textarea's real cursor for a laid-out tree (see
-input_cursor_screen_pos); (0, 0) when no textarea node exists.
-
-### `pub struct SelectionState`
+#### `pub struct SelectionState`
 
 SelectionState tracks a mouse text selection over the rendered
 buffer: anchor on mouse_down, extend on drag, keep on release.
@@ -1058,22 +905,22 @@ end_y     int
 }
 ```
 
-### `pub fn (mut s SelectionState) handle_mouse(e &tui.Event) bool`
+#### `pub fn (mut s SelectionState) handle_mouse(e &tui.Event) bool`
 
 handle_mouse advances the selection for down/drag/up events.
 Returns true when the selection changed.
 
-### `pub fn (s &SelectionState) rect() (int, int, int, int)`
+#### `pub fn (s &SelectionState) rect() (int, int, int, int)`
 
 rect returns the normalized (x0, y0, x1, y1) bounds, end exclusive.
 
-### `pub fn (s &SelectionState) text(b &CellBuffer) string`
+#### `pub fn (s &SelectionState) text(b &CellBuffer) string`
 
 text extracts the selected graphemes from a painted buffer, lines
 trimmed at the right and joined with '\n' (leading/trailing empty
 lines dropped). Returns '' when nothing is selected.
 
-### `pub struct ScrollState`
+#### `pub struct ScrollState`
 
 ScrollState is a ScrollBox's scroll position (content cells hidden
 at the top/left). Offsets are clamped on every scroll operation.
@@ -1089,17 +936,17 @@ drag_offset int
 }
 ```
 
-### `pub fn (mut s ScrollState) scroll_by(dx int, dy int, content_w int, content_h int, view_w int, view_h int) bool`
+#### `pub fn (mut s ScrollState) scroll_by(dx int, dy int, content_w int, content_h int, view_w int, view_h int) bool`
 
 scroll_by moves the offsets by (dx, dy) clamped to
 [0, max(0, content - view)] per axis; returns true when it moved.
 
-### `pub fn (mut s ScrollState) handle_wheel(e &tui.Event, content_w int, content_h int, view_w int, view_h int) bool`
+#### `pub fn (mut s ScrollState) handle_wheel(e &tui.Event, content_w int, content_h int, view_w int, view_h int) bool`
 
 handle_wheel applies a mouse_scroll event (3 cells per notch) via
 scroll_by; returns true when the position moved.
 
-### `pub fn (mut s ScrollState) handle_mouse(e &tui.Event, box_x int, box_y int, content_w int, content_h int, view_w int, view_h int) bool`
+#### `pub fn (mut s ScrollState) handle_mouse(e &tui.Event, box_x int, box_y int, content_w int, content_h int, view_w int, view_h int) bool`
 
 handle_mouse applies a mouse event over a scrollbox whose rect
 starts at (box_x, box_y) with viewport view_w×view_h over content of
@@ -1109,13 +956,7 @@ scrollbar_geometry), pressing the track outside the thumb pages
 toward the press, and releasing ends the drag. Returns true when
 the position changed (or a drag was grabbed/released).
 
-### `pub fn scrollbar_geometry(content_h int, view_h int, offset_y int) (int, int)`
-
-scrollbar_geometry returns (thumb_start, thumb_len) in track cells
-for a viewport of view_h cells over content_h cells of content at
-scroll offset offset_y. Content that fits shows a full-track thumb.
-
-### `pub fn scrollbox_node(children []Node, width int, height int, state &ScrollState, content_w int, content_h int) Node`
+#### `pub fn scrollbox_node(children []Node, width int, height int, state &ScrollState, content_w int, content_h int) Node`
 
 scrollbox_node builds a clipped viewport of width×height over
 content children scrolled by `state` (content_w/content_h are the
@@ -1123,24 +964,228 @@ content's full size, used for clamping geometry and the scrollbar
 on the right edge). The container is focusable with id 'scrollbox'
 and clips its subtree to its rect.
 
-### `pub fn wrapped_text_node(text string, width int) Node`
+#### `pub fn wrapped_text_node(text string, width int) Node`
 
 wrapped_text_node builds a column of text lines wrapped to `width`
 columns: greedy word wrap on spaces (runs of spaces collapse), with
 overlong words hard-broken by columns. Width <= 0 falls back to
 text_node.
 
-### `pub fn span_node(spans []Span) Node`
+#### `pub fn span_node(spans []Span) Node`
 
 span_node creates a leaf node painting styled spans left-to-right;
 its intrinsic width is the sum of the spans' grapheme widths.
 
-### `pub fn paint_node(mut b CellBuffer, node &Node, inherited tui.Color)`
+## Low-level API
+
+### vtui/cellbuffer.v
+
+#### `pub struct Cell`
+
+Cell is one screen cell: the grapheme cluster drawn there (one or
+more runes: a base rune plus combining marks, ZWJ sequences,
+variation selectors, skin tones, ...), plus its colors.
+cont=true marks the second (continuation) cell of a double-width
+grapheme; continuation cells carry an empty ch and are not drawn.
+
+```v
+pub struct Cell {
+pub mut:
+ch        string    = ' '
+fg        tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
+bg        tui.Color
+bold      bool
+dim       bool
+italic    bool
+underline bool
+inverse   bool
+strike    bool
+cont      bool
+// link is an OSC 8 hyperlink target ('' = none); draw_changes
+// emits the hyperlink sequences around runs carrying one.
+link string
+}
+```
+
+#### `pub fn blank_cell() Cell`
+
+blank_cell returns the default blank cell (space, white fg, black bg).
+
+#### `pub struct CellBuffer`
+
+CellBuffer is a fixed-size, row-major cell buffer holding one frame.
+
+```v
+pub struct CellBuffer {
+pub mut:
+width  int
+height int
+cells  []Cell
+}
+```
+
+#### `pub fn new_cell_buffer(width int, height int) CellBuffer`
+
+new_cell_buffer creates a width×height buffer filled with blank_cell.
+Negative dimensions are treated as 0.
+
+#### `pub fn (b &CellBuffer) get_cell(x int, y int) Cell`
+
+get_cell returns the cell at (x, y); out of bounds returns blank_cell.
+
+#### `pub fn (mut b CellBuffer) set_cell(x int, y int, cell Cell)`
+
+set_cell writes the cell at (x, y); out of bounds is a no-op (clipped).
+Overwriting half of a double-width pair clears the other half to a
+space carrying the new cell's style.
+
+#### `pub fn (mut b CellBuffer) set_text(x int, y int, text string, fg tui.Color, bg tui.Color)`
+
+set_text writes a string starting at (x, y) with a uniform fg/bg.
+The text is split into grapheme clusters (see split_graphemes);
+wide clusters occupy two cells (the second tagged cont with an
+empty ch). Clipped at the right/bottom edges (a wide cluster at
+the edge is dropped whole).
+
+#### `pub fn (mut b CellBuffer) set_text_clipped(x int, y int, text string, fg tui.Color, bg tui.Color, clip_x0 int, clip_y0 int, clip_x1 int, clip_y1 int)`
+
+set_text_clipped is set_text restricted to the rectangle
+[clip_x0, clip_y0) x [clip_x1, clip_y1): graphemes outside it are
+skipped (wide graphemes straddling an edge are dropped whole).
+
+#### `pub fn (mut b CellBuffer) fill_rect(x int, y int, w int, h int, cell Cell)`
+
+fill_rect fills the rectangle (x, y, w, h) with `cell`; clipped to the buffer.
+
+#### `pub fn (mut b CellBuffer) clear(cell Cell)`
+
+clear fills the whole buffer with `cell`.
+
+#### `pub fn (b &CellBuffer) clone() CellBuffer`
+
+clone returns a copy of the buffer (the cell slice is copied too).
+
+#### `pub struct Change`
+
+Change is one changed cell at position (x, y).
+
+```v
+pub struct Change {
+pub:
+x    int
+y    int
+cell Cell
+}
+```
+
+#### `pub fn diff_cells(prev &CellBuffer, next &CellBuffer) []Change`
+
+diff_cells computes the cells that changed from prev to next, in
+row-major order. When the sizes differ, every cell of next is
+reported (full repaint).
+
+#### `pub struct DrawRun`
+
+DrawRun is one maximal run of adjacent same-style changed cells on a
+row, ready to be written with a single draw_text. Continuation cells
+of wide graphemes contribute no text (the glyph spans both columns).
+
+```v
+pub struct DrawRun {
+pub:
+x         int
+y         int
+text      string
+fg        tui.Color
+bg        tui.Color
+bold      bool
+dim       bool
+italic    bool
+underline bool
+inverse   bool
+strike    bool
+link      string
+}
+```
+
+#### `pub fn plan_runs(changes []Change) []DrawRun`
+
+plan_runs groups changes into draw runs (pure; no terminal involved).
+Runs break on row change, style change, or a gap in x. Runs whose
+text would be empty (only continuation cells) are dropped.
+
+#### `pub fn draw_changes(mut ctx &tui.Context, changes []Change)`
+
+draw_changes draws changes to ctx via plan_runs, emitting only the
+style sequences that actually change between consecutive runs
+(full reset + colors only when bold must turn off or at the start).
+Note: term.ui forwards coordinates raw to CUP (1-based, 0->1), so the
+buffer's 0-based coordinates must be +1 here. This is the sole L0
+drawing adapter; all primitive draw calls go through this function.
+
+### vtui/layout.v
+
+#### `pub fn natural_size(node &Node) (int, int)`
+
+natural_size measures a node's natural size: leaves from their
+intrinsic size, containers from the sum/max of children (+ padding);
+explicit sizes override the measured result.
+
+#### `pub fn min_content_size(node &Node) (int, int)`
+
+min_content_size measures the smallest non-overflowing size: text
+leaves take their longest word, other leaves their intrinsic size,
+containers combine children's min-content sizes (single line, plus
+gap and padding). Absolute children are excluded, as in
+natural_size. Explicit width/height override per axis; min/max
+clamps apply last.
+
+#### `pub fn layout_root(mut root Node, width int, height int)`
+
+layout_root lays out the tree with the root at rect (0, 0, width, height).
+
+### vtui/widgets.v
+
+#### `pub fn list_window_range(item_count int, selected int, height int) (int, int)`
+
+list_window_range returns the [start, end) item window of the given
+height that shows `selected`, centered when possible and clamped to
+the item bounds. Height <= 0 or an empty list yields an empty range.
+
+#### `pub fn input_cursor_screen_pos(root &Node, state &InputState) (int, int)`
+
+input_cursor_screen_pos returns the absolute buffer position of the
+input's real cursor for a laid-out tree, to drive App's visible
+cursor (show_cursor). It locates the 'input' node and offsets by the
+widths of the grapheme clusters before the cursor. Accurate for
+plain input_node trees; viewport-windowed nodes may differ when
+scrolled. Returns (0, 0) when no input node exists.
+
+#### `pub fn textarea_visible_start(state &TextareaState, height int) int`
+
+textarea_visible_start returns the first visible line index for a
+viewport of `height` lines: the cursor line is kept inside by
+anchoring the window's bottom at the cursor when scrolled down,
+and at the top otherwise.
+
+#### `pub fn textarea_cursor_screen_pos(root &Node, state &TextareaState) (int, int)`
+
+textarea_cursor_screen_pos returns the absolute buffer position of
+the textarea's real cursor for a laid-out tree (see
+input_cursor_screen_pos); (0, 0) when no textarea node exists.
+
+#### `pub fn scrollbar_geometry(content_h int, view_h int, offset_y int) (int, int)`
+
+scrollbar_geometry returns (thumb_start, thumb_len) in track cells
+for a viewport of view_h cells over content_h cells of content at
+scroll offset offset_y. Content that fits shows a full-track thumb.
+
+#### `pub fn paint_node(mut b CellBuffer, node &Node, inherited tui.Color)`
 
 paint_node draws a node and its descendants into the buffer; text
 backgrounds inherit the nearest effective bg above them (from paint_bg).
 
-### `pub fn paint_ring(mut b CellBuffer, node &Node, effective tui.Color)`
+#### `pub fn paint_ring(mut b CellBuffer, node &Node, effective tui.Color)`
 
 paint_ring draws the focus border around node's rect into b (full
 buffer clip), using the node's fg and the given effective bg.

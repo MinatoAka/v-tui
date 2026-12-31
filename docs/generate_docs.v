@@ -3,6 +3,12 @@
 // (on proot machines add -cc clang -d use_bundled_libgc)
 // CI fails when the committed docs/api.md differs from the generated
 // output, so the summary can never drift from the source.
+//
+// Every public declaration must be classified below as Stable or
+// Low-level (exact signature title as key). An unclassified or stale
+// entry makes the generator exit non-zero and name the offender, so
+// new API cannot slip in without a conscious tier decision — and a
+// signature change forces re-classification review.
 import os
 
 struct Entry {
@@ -11,11 +17,176 @@ struct Entry {
 	comment   string
 }
 
+struct FileDocs {
+	file    string
+	entries []Entry
+}
+
 fn strip_suffix(s string, suf string) string {
 	if s.ends_with(suf) {
 		return s[..s.len - suf.len]
 	}
 	return s
+}
+
+// stable_titles is the public surface promised to stay compatible:
+// App + callback types, widgets and widget state, Theme, Node/Layout
+// scene construction, hit-test/focus queries, text-width utilities,
+// and the reactive primitives.
+fn stable_titles() map[string]bool {
+	return {
+		'pub type SceneFn = fn () Node':                                                                                                          true
+		'pub type KeyFn = fn (&tui.Event) bool':                                                                                                  true
+		'pub type MouseFn = fn (&tui.Event) bool':                                                                                                true
+		'pub type ResizeFn = fn (int, int)':                                                                                                      true
+		'pub type TickFn = fn (i64, i64) bool':                                                                                                   true
+		'pub fn ease_linear(t f64) f64':                                                                                                          true
+		'pub fn ease_in_cubic(t f64) f64':                                                                                                        true
+		'pub fn ease_out_cubic(t f64) f64':                                                                                                       true
+		'pub fn ease_in_out_cubic(t f64) f64':                                                                                                    true
+		'pub type DirtyFn = fn () bool':                                                                                                          true
+		'pub struct App':                                                                                                                         true
+		'pub fn new_app(scene SceneFn) &App':                                                                                                     true
+		'pub fn (mut a App) mark_dirty()':                                                                                                        true
+		'pub fn (mut a App) check_dirty() bool':                                                                                                  true
+		'pub fn (mut a App) run() !':                                                                                                             true
+		'pub fn rune_width(r rune) int':                                                                                                          true
+		'pub fn split_graphemes(s string) []string':                                                                                              true
+		'pub fn grapheme_width(g string) int':                                                                                                    true
+		'pub fn code_block_node(code string, line_numbers bool) Node':                                                                            true
+		'pub fn markdown_node(md string, width int) Node':                                                                                        true
+		'pub enum Direction':                                                                                                                     true
+		'pub enum Justify':                                                                                                                       true
+		'pub enum Align':                                                                                                                         true
+		'pub const sizing_min_content = -2':                                                                                                      true
+		'pub struct Span':                                                                                                                        true
+		'pub struct Layout':                                                                                                                      true
+		'pub struct Node':                                                                                                                        true
+		'pub fn leaf_node(width int, height int) Node':                                                                                           true
+		'pub fn text_node(text string) Node':                                                                                                     true
+		'pub fn container_node(layout Layout, children []Node) Node':                                                                             true
+		'pub fn (l &Layout) pad_top() int':                                                                                                       true
+		'pub fn (l &Layout) pad_right() int':                                                                                                     true
+		'pub fn (l &Layout) pad_bottom() int':                                                                                                    true
+		'pub fn (l &Layout) pad_left() int':                                                                                                      true
+		'pub fn (l &Layout) mar_top() int':                                                                                                       true
+		'pub fn (l &Layout) mar_right() int':                                                                                                     true
+		'pub fn (l &Layout) mar_bottom() int':                                                                                                    true
+		'pub fn (l &Layout) mar_left() int':                                                                                                      true
+		'pub fn focusable_nodes(root &Node) []&Node':                                                                                             true
+		'pub fn find_by_id(root &Node, id string) ?&Node':                                                                                        true
+		'pub fn hit_id(root &Node, x int, y int) string':                                                                                         true
+		'pub fn hit_test(node &Node, x int, y int) ?&Node':                                                                                       true
+		'pub struct Signal[T]':                                                                                                                   true
+		'pub fn signal[T](initial T) Signal[T]':                                                                                                  true
+		'pub fn (mut s Signal[T]) get() T':                                                                                                       true
+		'pub fn (mut s Signal[T]) set(new_value T) bool':                                                                                         true
+		'pub fn (mut s Signal[T]) update(f fn (T) T) T':                                                                                          true
+		'pub fn (mut s Signal[T]) version() u64':                                                                                                 true
+		'pub struct Tracker':                                                                                                                     true
+		'pub fn new_tracker() Tracker':                                                                                                           true
+		'pub fn watch[T](mut t Tracker, name string, s &Signal[T]) bool':                                                                         true
+		'pub fn (mut t Tracker) invalidate_all()':                                                                                                true
+		'pub struct Task[T]':                                                                                                                     true
+		'pub fn spawn_task[T](work fn () T) &Task[T]':                                                                                            true
+		'pub fn (t &Task[T]) is_done() bool':                                                                                                     true
+		'pub fn (mut t Task[T]) poll() ?T':                                                                                                       true
+		'pub struct Theme':                                                                                                                       true
+		'pub fn default_theme() Theme':                                                                                                           true
+		'pub fn light_theme() Theme':                                                                                                             true
+		'pub fn box(layout Layout, bg tui.Color, children []Node) Node':                                                                          true
+		'pub fn text_label(text string, fg tui.Color) Node':                                                                                      true
+		'pub fn progress_bar(width int, ratio f64) Node':                                                                                         true
+		'pub struct SliderState':                                                                                                                 true
+		'pub fn new_slider_state(min f64, max f64, step f64, value f64) SliderState':                                                             true
+		'pub fn (s &SliderState) ratio() f64':                                                                                                    true
+		'pub fn (mut s SliderState) set_value(v f64) bool':                                                                                       true
+		'pub fn (mut s SliderState) adjust(delta f64) bool':                                                                                      true
+		'pub fn (mut s SliderState) handle_key(code tui.KeyCode) bool':                                                                           true
+		'pub fn (mut s SliderState) handle_mouse(e &tui.Event, box_x int, width int) bool':                                                       true
+		'pub fn slider_node(state &SliderState, width int) Node':                                                                                 true
+		'pub fn table_node(headers []string, rows [][]string, col_widths []int) Node':                                                            true
+		'pub struct SpinnerState':                                                                                                                true
+		'pub fn new_spinner() SpinnerState':                                                                                                      true
+		'pub fn (s &SpinnerState) current() string':                                                                                              true
+		'pub fn (mut s SpinnerState) advance() string':                                                                                           true
+		'pub fn spinner_node(state &SpinnerState, label string) Node':                                                                            true
+		'pub struct TabsState':                                                                                                                   true
+		'pub fn new_tabs_state(labels []string) TabsState':                                                                                       true
+		'pub fn (mut s TabsState) handle_key(code tui.KeyCode) bool':                                                                             true
+		'pub fn (mut s TabsState) set_selected(i int) bool':                                                                                      true
+		'pub fn tabs_node(state &TabsState) Node':                                                                                                true
+		'pub fn tabs_node_t(state &TabsState, theme Theme) Node':                                                                                 true
+		'pub struct ListState':                                                                                                                   true
+		'pub fn new_list_state(items []string) ListState':                                                                                        true
+		'pub fn (mut s ListState) handle_key(code tui.KeyCode) bool':                                                                             true
+		'pub struct FocusState':                                                                                                                  true
+		'pub fn (mut f FocusState) current(root &Node) ?&Node':                                                                                   true
+		'pub fn (mut f FocusState) next(root &Node) ?&Node':                                                                                      true
+		'pub fn (mut f FocusState) prev(root &Node) ?&Node':                                                                                      true
+		'pub fn (mut f FocusState) handle_key(root &Node, e &tui.Event) ?&Node':                                                                  true
+		'pub fn list_node(items []string, selected int, width int) Node':                                                                         true
+		'pub fn list_node_t(items []string, selected int, width int, theme Theme) Node':                                                          true
+		'pub fn (s &ListState) visible_range(height int) (int, int)':                                                                             true
+		'pub fn list_node_window(items []string, selected int, width int, height int) Node':                                                      true
+		'pub fn list_node_window_t(items []string, selected int, width int, height int, theme Theme) Node':                                       true
+		'pub struct InputState':                                                                                                                  true
+		'pub fn (mut s InputState) handle_key(code tui.KeyCode, input string) bool':                                                              true
+		'pub fn (mut s InputState) handle_key_ex(code tui.KeyCode, input string, ctrl bool, alt bool) bool':                                      true
+		'pub fn input_node(state &InputState) Node':                                                                                              true
+		'pub fn input_node_width(state &InputState, width int) Node':                                                                             true
+		'pub struct TextareaState':                                                                                                               true
+		'pub fn (mut s TextareaState) handle_key(code tui.KeyCode, input string) bool':                                                           true
+		'pub fn (mut s TextareaState) handle_key_ex(code tui.KeyCode, input string, ctrl bool, alt bool) bool':                                   true
+		'pub fn textarea_node(state &TextareaState, width int, height int) Node':                                                                 true
+		'pub struct SelectionState':                                                                                                              true
+		'pub fn (mut s SelectionState) handle_mouse(e &tui.Event) bool':                                                                          true
+		'pub fn (s &SelectionState) rect() (int, int, int, int)':                                                                                 true
+		'pub fn (s &SelectionState) text(b &CellBuffer) string':                                                                                  true
+		'pub struct ScrollState':                                                                                                                 true
+		'pub fn (mut s ScrollState) scroll_by(dx int, dy int, content_w int, content_h int, view_w int, view_h int) bool':                        true
+		'pub fn (mut s ScrollState) handle_wheel(e &tui.Event, content_w int, content_h int, view_w int, view_h int) bool':                       true
+		'pub fn (mut s ScrollState) handle_mouse(e &tui.Event, box_x int, box_y int, content_w int, content_h int, view_w int, view_h int) bool': true
+		'pub fn scrollbox_node(children []Node, width int, height int, state &ScrollState, content_w int, content_h int) Node':                   true
+		'pub fn wrapped_text_node(text string, width int) Node':                                                                                  true
+		'pub fn span_node(spans []Span) Node':                                                                                                    true
+		'pub const sizing_max_content = -3':                                                                                                      true
+		'pub enum TextAlign':                                                                                                                     true
+	}
+}
+
+// low_titles is usable but not promised: renderer plumbing
+// (CellBuffer/diff/draw), layout measurement, and paint/geometry
+// helpers for authors writing custom renderers or widgets.
+fn low_titles() map[string]bool {
+	return {
+		'pub struct Cell':                                                                                                                                       true
+		'pub fn blank_cell() Cell':                                                                                                                              true
+		'pub struct CellBuffer':                                                                                                                                 true
+		'pub fn new_cell_buffer(width int, height int) CellBuffer':                                                                                              true
+		'pub fn (b &CellBuffer) get_cell(x int, y int) Cell':                                                                                                    true
+		'pub fn (mut b CellBuffer) set_cell(x int, y int, cell Cell)':                                                                                           true
+		'pub fn (mut b CellBuffer) set_text(x int, y int, text string, fg tui.Color, bg tui.Color)':                                                             true
+		'pub fn (mut b CellBuffer) set_text_clipped(x int, y int, text string, fg tui.Color, bg tui.Color, clip_x0 int, clip_y0 int, clip_x1 int, clip_y1 int)': true
+		'pub fn (mut b CellBuffer) fill_rect(x int, y int, w int, h int, cell Cell)':                                                                            true
+		'pub fn (mut b CellBuffer) clear(cell Cell)':                                                                                                            true
+		'pub fn (b &CellBuffer) clone() CellBuffer':                                                                                                             true
+		'pub struct Change':                                                                                                                                     true
+		'pub fn diff_cells(prev &CellBuffer, next &CellBuffer) []Change':                                                                                        true
+		'pub struct DrawRun':                                                                                                                                    true
+		'pub fn plan_runs(changes []Change) []DrawRun':                                                                                                          true
+		'pub fn draw_changes(mut ctx &tui.Context, changes []Change)':                                                                                           true
+		'pub fn natural_size(node &Node) (int, int)':                                                                                                            true
+		'pub fn min_content_size(node &Node) (int, int)':                                                                                                        true
+		'pub fn layout_root(mut root Node, width int, height int)':                                                                                              true
+		'pub fn list_window_range(item_count int, selected int, height int) (int, int)':                                                                         true
+		'pub fn input_cursor_screen_pos(root &Node, state &InputState) (int, int)':                                                                              true
+		'pub fn textarea_visible_start(state &TextareaState, height int) int':                                                                                   true
+		'pub fn textarea_cursor_screen_pos(root &Node, state &TextareaState) (int, int)':                                                                        true
+		'pub fn scrollbar_geometry(content_h int, view_h int, offset_y int) (int, int)':                                                                         true
+		'pub fn paint_node(mut b CellBuffer, node &Node, inherited tui.Color)':                                                                                  true
+		'pub fn paint_ring(mut b CellBuffer, node &Node, effective tui.Color)':                                                                                  true
+	}
 }
 
 fn parse_file(path string) []Entry {
@@ -36,7 +207,8 @@ fn parse_file(path string) []Entry {
 			sig_lines << trimmed
 			i++
 			is_block := trimmed.contains('pub struct ') || trimmed.contains('pub enum ')
-			is_type := trimmed.starts_with('pub type ')
+			// `pub const` and `pub type` are single-line declarations.
+			is_single := trimmed.starts_with('pub type ') || trimmed.starts_with('pub const ')
 			if is_block {
 				for i < lines.len && lines[i].trim_space() != '}' {
 					sig_lines << lines[i].trim_space()
@@ -46,7 +218,7 @@ fn parse_file(path string) []Entry {
 					sig_lines << '}'
 					i++
 				}
-			} else if !is_type {
+			} else if !is_single {
 				for !sig_lines.last().ends_with('{') && i < lines.len {
 					sig_lines << lines[i].trim_space()
 					i++
@@ -73,6 +245,45 @@ fn main() {
 		exit(1)
 	}
 	files := ['app.v', 'cellbuffer.v', 'content.v', 'layout.v', 'reactive.v', 'theme.v', 'widgets.v']
+	stable := stable_titles()
+	low := low_titles()
+	mut docs := []FileDocs{}
+	mut seen := map[string]bool{}
+	mut problems := []string{}
+	for file in files {
+		entries := parse_file('vtui/${file}')
+		for e in entries {
+			seen[e.title] = true
+			in_stable := e.title in stable
+			in_low := e.title in low
+			if in_stable && in_low {
+				problems << 'classified in BOTH tiers: ${e.title}'
+			} else if !in_stable && !in_low {
+				problems << 'unclassified public declaration in vtui/${file}: ${e.title} — add it to stable_titles() or low_titles() in docs/generate_docs.v'
+			}
+		}
+		docs << FileDocs{
+			file:    file
+			entries: entries
+		}
+	}
+	for title in stable.keys() {
+		if title !in seen {
+			problems << 'stale Stable classification (not found in sources): ${title}'
+		}
+	}
+	for title in low.keys() {
+		if title !in seen {
+			problems << 'stale Low-level classification (not found in sources): ${title}'
+		}
+	}
+	if problems.len > 0 {
+		for p in problems {
+			eprintln('error: ${p}')
+		}
+		exit(1)
+	}
+
 	mut out := []string{}
 	out << '# v-tui API reference'
 	out << ''
@@ -83,21 +294,70 @@ fn main() {
 	out << 'Consumers install the library with `v install --git'
 	out << 'https://github.com/MinatoAka/v-tui` and import it as `v_tui.vtui`.'
 	out << ''
-	for file in files {
-		out << '## vtui/${file}'
+	out << '## API stability tiers'
+	out << ''
+	out << 'The **public surface** of v-tui is: `App` and its callback types,'
+	out << 'the widgets and their state types (`ListState`, `InputState`,'
+	out << '`FocusState`, `SelectionState`, `TabsState`, `SliderState`,'
+	out << '`SpinnerState`, `TextareaState`, `ScrollState`), `Theme`,'
+	out << '`Node`/`Layout` as used to compose a scene, hit-test/focus'
+	out << 'queries over a laid-out tree, text-width utilities, and the'
+	out << 'reactive primitives (`Signal`, `Tracker`, `Task`).'
+	out << ''
+	out << '- **Stable API** — the surface above. Breaking changes land'
+	out << '  only in major releases once v-tui reaches 1.0; before 1.0'
+	out << '  they still happen, but are called out as breaking in the'
+	out << '  CHANGELOG.'
+	out << '- **Low-level API** — renderer plumbing (`CellBuffer`,'
+	out << '  `diff_cells`, `plan_runs`, `draw_changes`), layout'
+	out << '  measurement (`natural_size`, `layout_root`), and'
+	out << '  paint/geometry helpers for custom renderers and widgets.'
+	out << '  Usable (see `examples/hello`), but may change at any time.'
+	out << '  Some Stable signatures reference Low-level types (e.g.'
+	out << '  `SelectionState.text` takes a `&CellBuffer`); that does not'
+	out << '  promote the Low-level type.'
+	out << ''
+	out << 'The split is documentary for now — V has no enforced internal'
+	out << 'visibility, and physically moving Low-level code into a'
+	out << 'submodule is deferred to the 1.0 boundary (one breaking move,'
+	out << 'made once). The generator fails CI when a public declaration'
+	out << 'is not classified, so new API always gets a conscious tier.'
+	out << ''
+	for tier in ['stable', 'low'] {
+		if tier == 'stable' {
+			out << '## Stable API'
+		} else {
+			out << '## Low-level API'
+		}
 		out << ''
-		for e in parse_file('vtui/${file}') {
-			out << '### `${e.title}`'
-			out << ''
-			if e.comment.len > 0 {
-				out << e.comment
-				out << ''
+		for fd in docs {
+			mut tier_entries := []Entry{}
+			for e in fd.entries {
+				if tier == 'stable' && e.title in stable {
+					tier_entries << e
+				}
+				if tier == 'low' && e.title in low {
+					tier_entries << e
+				}
 			}
-			if e.signature.contains('\n') {
-				out << '```v'
-				out << e.signature
-				out << '```'
+			if tier_entries.len == 0 {
+				continue
+			}
+			out << '### vtui/${fd.file}'
+			out << ''
+			for e in tier_entries {
+				out << '#### `${e.title}`'
 				out << ''
+				if e.comment.len > 0 {
+					out << e.comment
+					out << ''
+				}
+				if e.signature.contains('\n') {
+					out << '```v'
+					out << e.signature
+					out << '```'
+					out << ''
+				}
 			}
 		}
 	}

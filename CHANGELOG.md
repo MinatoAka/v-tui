@@ -8,6 +8,17 @@ the API is not stable and may change between versions.
 
 _(nothing yet)_
 
+## [0.15.8] - 2026-12-31
+
+- API surface tiers: every public declaration is now classified
+  Stable vs Low-level in `docs/generate_docs.v`, and `docs/api.md`
+  is split into Stable/Low-level sections with an explicit
+  definition of the public surface. The generator exits non-zero
+  (naming the offender) on unclassified or stale classifications,
+  so new API cannot land without a tier decision. Also fixed
+  single-line `pub const` parsing in the generator —
+  `sizing_max_content` and `TextAlign` are now documented.
+
 ## [0.15.7] - 2026-12-31
 
 - Async primitives: `Signal` is now thread-safe (mutex-guarded

@@ -23,7 +23,7 @@ primitives: you describe the interface as a tree of nodes, and the
 library handles layout, painting, and minimal diffs to the terminal —
 only changed cells are written each frame.
 
-MIT licensed · **Status: 0.15.7** (latest release) · Linux/Termux,
+MIT licensed · **Status: 0.15.8** (latest release) · Linux/Termux,
 Windows verified in CI (see Platform support) ·
 API not stable yet (pre-1.0 V)
 
@@ -136,6 +136,19 @@ an external project).
   Do not edit it by hand — edit the comments in `vtui/*.v` instead.
 - `v doc ./vtui` — the same doc comments, rendered locally.
 - [CHANGELOG.md](CHANGELOG.md) — release history.
+
+## API stability
+
+The public surface is defined explicitly in
+[docs/api.md](docs/api.md): **Stable API** (App + callback types,
+widgets and widget state, Theme, Node/Layout scene construction,
+hit-test/focus queries, reactive primitives) vs **Low-level API**
+(CellBuffer/diff/draw plumbing, layout measurement, paint helpers
+for custom renderers). Breaking changes to the Stable surface are
+called out in the CHANGELOG (and, after 1.0, restricted to major
+releases); the docs generator fails CI if a new public declaration
+has no tier, so the split cannot drift. Moving low-level code into
+a submodule is deferred to the 1.0 boundary.
 
 ## Architecture
 
