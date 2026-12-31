@@ -1,6 +1,7 @@
 module vtui
 
 import term.ui as tui
+import vtui.lowlevel as ll
 
 fn test_code_block_comment_and_string_styles() {
 	n := code_block_node('// hi\nlet x = "str"', false)
@@ -54,7 +55,7 @@ fn test_code_block_line_numbers() {
 fn test_code_block_paints_styles_into_buffer() {
 	mut root := code_block_node('fn x() {}', false)
 	layout_root(mut root, 20, 2)
-	mut b := new_cell_buffer(20, 2)
+	mut b := ll.new_cell_buffer(20, 2)
 	paint_node(mut b, root, tui.Color{})
 	assert b.get_cell(0, 0).ch == 'f'
 	assert b.get_cell(0, 0).fg == tui.Color{ r: 100, g: 180, b: 255 }

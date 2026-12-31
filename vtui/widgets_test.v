@@ -1,6 +1,7 @@
 module vtui
 
 import term.ui as tui
+import vtui.lowlevel as ll
 
 fn test_progress_bar_fill() {
 	assert progress_bar(10, 0.5).text == '[#####-----]'
@@ -217,7 +218,7 @@ fn test_paint_focus_ring_border() {
 	])
 	root.ring = true
 	layout_root(mut root, 10, 5)
-	mut b := new_cell_buffer(10, 5)
+	mut b := ll.new_cell_buffer(10, 5)
 	paint_node(mut b, root, tui.Color{})
 	assert b.get_cell(0, 0).ch == '+'
 	assert b.get_cell(9, 0).ch == '+'
@@ -237,7 +238,7 @@ fn test_paint_no_ring_by_default() {
 		text_node('hi'),
 	])
 	layout_root(mut root, 10, 5)
-	mut b := new_cell_buffer(10, 5)
+	mut b := ll.new_cell_buffer(10, 5)
 	paint_node(mut b, root, tui.Color{})
 	// text starts at padded (1,1); corners stay plain bg spaces.
 	assert b.get_cell(1, 1).ch == 'h'
@@ -358,7 +359,7 @@ fn test_paint_node_applies_text_attributes() {
 	n.underline = true
 	mut root := container_node(Layout{ direction: .column }, [n])
 	layout_root(mut root, 10, 3)
-	mut b := new_cell_buffer(10, 3)
+	mut b := ll.new_cell_buffer(10, 3)
 	paint_node(mut b, root, tui.Color{})
 	assert b.get_cell(0, 0).italic && b.get_cell(0, 0).underline
 	assert b.get_cell(1, 0).italic && !b.get_cell(1, 0).bold
@@ -393,7 +394,7 @@ fn test_paint_spans_styles_per_segment() {
 	])
 	root.fg = tui.Color{ r: 255, g: 255, b: 255 }
 	layout_root(mut root, 10, 3)
-	mut b := new_cell_buffer(10, 3)
+	mut b := ll.new_cell_buffer(10, 3)
 	paint_node(mut b, root, tui.Color{})
 	assert b.get_cell(0, 0).ch == 'a' && b.get_cell(0, 0).fg == red && b.get_cell(0, 0).bold
 	assert b.get_cell(1, 0).ch == 'b' && b.get_cell(1, 0).fg == red
@@ -409,7 +410,7 @@ fn test_paint_spans_node_attrs_are_additive() {
 	])
 	root.underline = true
 	layout_root(mut root, 10, 3)
-	mut b := new_cell_buffer(10, 3)
+	mut b := ll.new_cell_buffer(10, 3)
 	paint_node(mut b, root, tui.Color{})
 	assert b.get_cell(0, 0).underline
 }
@@ -420,7 +421,7 @@ fn test_text_align_center_and_right() {
 	centered.layout.width = 10
 	mut root := box(Layout{ direction: .column }, tui.Color{}, [centered])
 	layout_root(mut root, 10, 3)
-	mut b := new_cell_buffer(10, 3)
+	mut b := ll.new_cell_buffer(10, 3)
 	paint_node(mut b, root, tui.Color{})
 	assert b.get_cell(4, 0).ch == 'h' && b.get_cell(5, 0).ch == 'i'
 
@@ -429,7 +430,7 @@ fn test_text_align_center_and_right() {
 	right.layout.width = 10
 	mut root2 := box(Layout{ direction: .column }, tui.Color{}, [right])
 	layout_root(mut root2, 10, 3)
-	mut b2 := new_cell_buffer(10, 3)
+	mut b2 := ll.new_cell_buffer(10, 3)
 	paint_node(mut b2, root2, tui.Color{})
 	assert b2.get_cell(8, 0).ch == 'h' && b2.get_cell(9, 0).ch == 'i'
 }
@@ -560,7 +561,7 @@ fn test_scrollbox_paint_clips_and_offsets() {
 	mut root := scrollbox_node(rows, 4, 2, st, 4, 4)
 	assert root.clip && root.id == 'scrollbox' && root.focusable
 	layout_root(mut root, 4, 2)
-	mut b := new_cell_buffer(6, 4)
+	mut b := ll.new_cell_buffer(6, 4)
 	paint_node(mut b, root, tui.Color{})
 	// visible window: lines 1..3 (bbbb, cccc), column 3 is scrollbar
 	assert b.get_cell(0, 0).ch == 'b'
@@ -574,7 +575,7 @@ fn test_scrollbox_clips_wide_content_at_edge() {
 	st := ScrollState{}
 	mut root := scrollbox_node([text_node('abcdefgh')], 4, 1, st, 8, 1)
 	layout_root(mut root, 4, 1)
-	mut b := new_cell_buffer(6, 2)
+	mut b := ll.new_cell_buffer(6, 2)
 	paint_node(mut b, root, tui.Color{})
 	assert b.get_cell(0, 0).ch == 'a'
 	assert b.get_cell(2, 0).ch == 'c'
@@ -681,7 +682,7 @@ fn test_scrollbox_paint_shows_thumb_at_bottom() {
 	}
 	mut root := scrollbox_node(rows, 8, 4, st, 8, 10)
 	layout_root(mut root, 8, 4)
-	mut b := new_cell_buffer(8, 4)
+	mut b := ll.new_cell_buffer(8, 4)
 	paint_node(mut b, root, tui.Color{})
 	// content scrolled to max: last visible row is line9 at row 3
 	assert b.get_cell(0, 3).ch == 'l'
@@ -755,7 +756,7 @@ fn test_table_structure_header_separator_rows() {
 fn test_table_paint_positions() {
 	mut root := table_node(['Name', 'Age'], [['Alif', '30']], [6, 4])
 	layout_root(mut root, 11, 3)
-	mut b := new_cell_buffer(11, 3)
+	mut b := ll.new_cell_buffer(11, 3)
 	paint_node(mut b, root, tui.Color{})
 	assert b.get_cell(0, 0).ch == 'N' && b.get_cell(0, 0).bold
 	// second column starts after width 6 + gap 1
@@ -888,7 +889,7 @@ fn test_paint_ring_direct() {
 		text_node('hi'),
 	])
 	layout_root(mut root, 8, 3)
-	mut b := new_cell_buffer(8, 3)
+	mut b := ll.new_cell_buffer(8, 3)
 	paint_ring(mut b, root, tui.Color{ r: 63, g: 81, b: 181 })
 	assert b.get_cell(0, 0).ch == '+'
 	assert b.get_cell(7, 0).ch == '+'
@@ -911,7 +912,7 @@ fn test_selection_drag_and_text_extraction() {
 	assert !s.selecting && s.has
 	x0, y0, x1, y1 := s.rect()
 	assert x0 == 1 && y0 == 0 && x1 == 4 && y1 == 2
-	mut b := new_cell_buffer(6, 3)
+	mut b := ll.new_cell_buffer(6, 3)
 	b.set_text(0, 0, 'hello', tui.Color{ r: 255, g: 255, b: 255 }, tui.Color{})
 	b.set_text(0, 1, 'world', tui.Color{ r: 255, g: 255, b: 255 }, tui.Color{})
 	assert s.text(b) == 'ell\norl'
@@ -927,7 +928,7 @@ fn test_selection_reverse_drag_normalizes() {
 
 fn test_selection_empty_text() {
 	s := SelectionState{}
-	mut b := new_cell_buffer(4, 2)
+	mut b := ll.new_cell_buffer(4, 2)
 	b.set_text(0, 0, 'hi', tui.Color{ r: 255, g: 255, b: 255 }, tui.Color{})
 	assert s.text(b) == ''
 }
@@ -941,7 +942,7 @@ fn test_paint_span_sets_cell_link() {
 		},
 	])
 	layout_root(mut root, 10, 2)
-	mut b := new_cell_buffer(10, 2)
+	mut b := ll.new_cell_buffer(10, 2)
 	paint_node(mut b, root, tui.Color{})
 	assert b.get_cell(0, 0).link == ''
 	assert b.get_cell(3, 0).ch == 'd' && b.get_cell(3, 0).link == 'https://example.com'

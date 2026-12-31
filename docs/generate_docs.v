@@ -163,6 +163,8 @@ fn low_titles() map[string]bool {
 		'pub struct Cell':                                                                                                                                       true
 		'pub fn blank_cell() Cell':                                                                                                                              true
 		'pub struct CellBuffer':                                                                                                                                 true
+		'pub type Cell = ll.Cell':                                                                                                                               true
+		'pub type CellBuffer = ll.CellBuffer':                                                                                                                   true
 		'pub fn new_cell_buffer(width int, height int) CellBuffer':                                                                                              true
 		'pub fn (b &CellBuffer) get_cell(x int, y int) Cell':                                                                                                    true
 		'pub fn (mut b CellBuffer) set_cell(x int, y int, cell Cell)':                                                                                           true
@@ -267,6 +269,26 @@ fn main() {
 			entries: entries
 		}
 	}
+	// Low-level submodule: every declaration there is Low-level by
+	// construction. The grapheme utilities are implemented there but
+	// skipped in the output: their public surface is the Stable
+	// vtui wrappers in vtui/cellbuffer.v (identical titles).
+	ll_skip := {
+		'pub fn rune_width(r rune) int':             true
+		'pub fn split_graphemes(s string) []string': true
+		'pub fn grapheme_width(g string) int':       true
+	}
+	mut ll_entries := []Entry{}
+	for e in parse_file('vtui/lowlevel/cellbuffer.v') {
+		if e.title in ll_skip {
+			continue
+		}
+		seen[e.title] = true
+		if e.title !in low {
+			problems << 'unclassified public declaration in vtui/lowlevel/cellbuffer.v (must be Low-level): ${e.title} — add it to low_titles() in docs/generate_docs.v'
+		}
+		ll_entries << e
+	}
 	for title in stable.keys() {
 		if title !in seen {
 			problems << 'stale Stable classification (not found in sources): ${title}'
@@ -317,10 +339,12 @@ fn main() {
 	out << '  `SelectionState.text` takes a `&CellBuffer`); that does not'
 	out << '  promote the Low-level type.'
 	out << ''
-	out << 'The split is documentary for now — V has no enforced internal'
-	out << 'visibility, and physically moving Low-level code into a'
-	out << 'submodule is deferred to the 1.0 boundary (one breaking move,'
-	out << 'made once). The generator fails CI when a public declaration'
+	out << 'Since 1.0 the renderer plumbing lives in the'
+	out << '`v_tui.vtui.lowlevel` submodule (see `examples/hello`);'
+	out << 'Node-dependent paint/measurement helpers remain in `vtui`'
+	out << 'but are still Low-level by tier. `vtui.Cell` and'
+	out << '`vtui.CellBuffer` remain as type aliases into the'
+	out << 'submodule. The generator fails CI when a public declaration'
 	out << 'is not classified, so new API always gets a conscious tier.'
 	out << ''
 	for tier in ['stable', 'low'] {
@@ -346,6 +370,24 @@ fn main() {
 			out << '### vtui/${fd.file}'
 			out << ''
 			for e in tier_entries {
+				out << '#### `${e.title}`'
+				out << ''
+				if e.comment.len > 0 {
+					out << e.comment
+					out << ''
+				}
+				if e.signature.contains('\n') {
+					out << '```v'
+					out << e.signature
+					out << '```'
+					out << ''
+				}
+			}
+		}
+		if tier == 'low' && ll_entries.len > 0 {
+			out << '### vtui/lowlevel/cellbuffer.v'
+			out << ''
+			for e in ll_entries {
 				out << '#### `${e.title}`'
 				out << ''
 				if e.comment.len > 0 {

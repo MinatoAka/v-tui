@@ -667,6 +667,20 @@ fn test_aspect_ratio_zero_is_ignored() {
 	assert root.children[0].w == 10 && root.children[0].h == 0
 }
 
+fn test_text_node_wide_intrinsic_width() {
+	// Moved here from the lowlevel cellbuffer tests in the 1.0 split.
+	assert text_node(rune(0x3042).str() + 'a').intrinsic_width == 3
+	assert text_node('h' + rune(0xE9).str() + 'llo').intrinsic_width == 5
+}
+
+fn test_text_node_width_counts_graphemes() {
+	// e + combining acute counts once; flag counts 2. (Moved here
+	// from the lowlevel cellbuffer tests in the 1.0 split: text_node
+	// is Stable layout API.)
+	s := 'e' + rune(0x301).str() + rune(0x1F1EE).str() + rune(0x1F1E9).str()
+	assert text_node(s).intrinsic_width == 3
+}
+
 fn test_natural_size_ignores_wrap() {
 	root := container_node(Layout{
 		direction: .row

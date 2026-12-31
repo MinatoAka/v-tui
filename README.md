@@ -23,9 +23,9 @@ primitives: you describe the interface as a tree of nodes, and the
 library handles layout, painting, and minimal diffs to the terminal —
 only changed cells are written each frame.
 
-MIT licensed · **Status: 0.15.9** (latest release) · Linux/Termux,
+MIT licensed · **Status: 1.0.0** (latest release) · Linux/Termux,
 Windows verified in CI (see Platform support) ·
-API not stable yet (pre-1.0 V)
+Stable API frozen by semver (V itself pre-1.0)
 
 ## Features
 
@@ -147,8 +147,11 @@ hit-test/focus queries, reactive primitives) vs **Low-level API**
 for custom renderers). Breaking changes to the Stable surface are
 called out in the CHANGELOG (and, after 1.0, restricted to major
 releases); the docs generator fails CI if a new public declaration
-has no tier, so the split cannot drift. Moving low-level code into
-a submodule is deferred to the 1.0 boundary.
+has no tier, so the split cannot drift. Since 1.0 the renderer
+plumbing lives in the `v_tui.vtui.lowlevel` submodule
+(`vtui.Cell`/`vtui.CellBuffer` remain as type aliases);
+Node-dependent paint/measurement helpers stay in `vtui` as
+Low-level by tier.
 
 ## Architecture
 

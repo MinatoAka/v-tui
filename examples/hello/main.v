@@ -3,6 +3,7 @@
 // (on proot machines add -cc clang -d use_bundled_libgc)
 import term.ui as tui
 import vtui
+import vtui.lowlevel as ll
 
 struct App {
 mut:
@@ -24,9 +25,9 @@ fn frame(mut app App) {
 	}
 	if app.prev.width != width || app.prev.height != height {
 		app.tui.clear()
-		app.prev = vtui.new_cell_buffer(width, height)
+		app.prev = ll.new_cell_buffer(width, height)
 	}
-	mut b := vtui.new_cell_buffer(width, height)
+	mut b := ll.new_cell_buffer(width, height)
 	fg := tui.Color{ r: 255, g: 255, b: 255 }
 	bg := tui.Color{ r: 63, g: 81, b: 181 }
 	rx := if width > 46 { (width - 46) / 2 } else { 0 }
@@ -38,7 +39,7 @@ fn frame(mut app App) {
 	b.set_text(rx + 3, 6, 'Hello from v-tui!', fg, bg)
 	b.set_text(rx + 3, 8, 'Example examples/hello', fg, bg)
 	b.set_text(rx + 3, 10, 'Press q or Esc to quit', fg, bg)
-	vtui.draw_changes(mut app.tui, vtui.diff_cells(app.prev, b))
+	ll.draw_changes(mut app.tui, ll.diff_cells(app.prev, b))
 	app.prev = b
 	app.tui.set_cursor_position(0, 0)
 	app.tui.flush()

@@ -2,11 +2,31 @@
 
 All notable changes to v-tui are recorded here. Versions follow the
 blueprint milestones. Status: a young project on top of pre-1.0 V —
-the API is not stable and may change between versions.
+since 1.0.0 the Stable API is frozen by semantic versioning;
+Low-level API may change at any time.
 
 ## [Unreleased]
 
 _(nothing yet)_
+
+## [1.0.0] - 2026-12-31
+
+First stable release. The Stable API surface (117 declarations;
+fingerprint recorded in `docs/audit-1.0.md`) is frozen: breaking
+changes only in major releases. Low-level API may change anytime.
+
+### Breaking (Low-level only)
+
+- Renderer plumbing moved to the `v_tui.vtui.lowlevel` submodule:
+  `Cell`, `CellBuffer`, `blank_cell`, `new_cell_buffer`, cell
+  get/set, `Change`, `diff_cells`, `DrawRun`, `plan_runs`,
+  `draw_changes` (`examples/hello` updated to match).
+  `vtui.Cell`/`vtui.CellBuffer` remain as type aliases, and
+  `rune_width`/`split_graphemes`/`grapheme_width` remain Stable
+  wrappers delegating to the submodule.
+- Node-dependent Low-level helpers (paint/measurement) stay in
+  `vtui` — they take `Node`/state types, so they cannot move
+  without a module cycle — but remain Low-level by tier.
 
 ## [0.15.9] - 2026-12-31
 

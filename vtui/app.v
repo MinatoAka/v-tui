@@ -2,6 +2,7 @@ module vtui
 
 import term.ui as tui
 import time
+import vtui.lowlevel as ll
 
 // SceneFn builds the Node tree for one frame.
 pub type SceneFn = fn () Node
@@ -257,7 +258,7 @@ fn app_frame(x voidptr) {
 	mut dirty := false
 	if a.prev.width != width || a.prev.height != height {
 		a.tui_ctx.clear()
-		a.prev = new_cell_buffer(width, height)
+		a.prev = ll.new_cell_buffer(width, height)
 		dirty = true
 	}
 	now_ms := time.now().unix_nano() / 1_000_000
@@ -277,7 +278,7 @@ fn app_frame(x voidptr) {
 		mut root := a.scene()
 		layout_root(mut root, width, height)
 		a.last_root = root
-		mut b := new_cell_buffer(width, height)
+		mut b := ll.new_cell_buffer(width, height)
 		paint_node(mut b, root, tui.Color{})
 		if a.focus_ring {
 			if focused := a.focus.current(&a.last_root) {
@@ -295,7 +296,7 @@ fn app_frame(x voidptr) {
 				}
 			}
 		}
-		draw_changes(mut a.tui_ctx, diff_cells(a.prev, b))
+		ll.draw_changes(mut a.tui_ctx, ll.diff_cells(a.prev, b))
 		a.prev = b
 		a.dirty = false
 	}

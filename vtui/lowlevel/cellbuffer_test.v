@@ -1,4 +1,4 @@
-module vtui
+module lowlevel
 
 import term.ui as tui
 
@@ -249,11 +249,6 @@ fn test_plan_runs_breaks_on_link_change() {
 	assert runs[1].text == 'c' && runs[1].link == ''
 }
 
-fn test_text_node_wide_intrinsic_width() {
-	assert text_node('あa').intrinsic_width == 3
-	assert text_node('héllo').intrinsic_width == 5
-}
-
 fn test_split_graphemes_clusters() {
 	assert split_graphemes('ab') == ['a', 'b']
 	assert split_graphemes('éx') == ['é', 'x']
@@ -292,9 +287,4 @@ fn test_diff_zero_size_buffers_is_empty() {
 	c := new_cell_buffer(0, 3)
 	d := new_cell_buffer(0, 3)
 	assert diff_cells(&c, &d).len == 0
-}
-
-fn test_text_node_width_counts_graphemes() {
-	// e + combining acute counts once; flag counts 2.
-	assert text_node('é🇮🇩').intrinsic_width == 3
 }

@@ -30,10 +30,12 @@ reactive primitives (`Signal`, `Tracker`, `Task`).
   `SelectionState.text` takes a `&CellBuffer`); that does not
   promote the Low-level type.
 
-The split is documentary for now — V has no enforced internal
-visibility, and physically moving Low-level code into a
-submodule is deferred to the 1.0 boundary (one breaking move,
-made once). The generator fails CI when a public declaration
+Since 1.0 the renderer plumbing lives in the
+`v_tui.vtui.lowlevel` submodule (see `examples/hello`);
+Node-dependent paint/measurement helpers remain in `vtui`
+but are still Low-level by tier. `vtui.Cell` and
+`vtui.CellBuffer` remain as type aliases into the
+submodule. The generator fails CI when a public declaration
 is not classified, so new API always gets a conscious tier.
 
 ## Stable API
@@ -185,17 +187,16 @@ rune_width returns the column width of a rune: 2 for CJK/emoji
 
 #### `pub fn split_graphemes(s string) []string`
 
-split_graphemes splits s into grapheme clusters: a base rune plus any
-following combining marks, variation selectors, skin-tone modifiers,
-or keycap marks; regional-indicator pairs (flags); and ZWJ chains
-(base ZWJ base ...). This is a pragmatic subset of UAX #29 covering
-the sequences terminals render as one glyph.
+split_graphemes splits s into grapheme clusters: a base rune plus
+any following combining marks, variation selectors, skin-tone
+modifiers, or keycap marks; regional-indicator pairs (flags); and
+ZWJ chains the sequences terminals render as one glyph.
 
 #### `pub fn grapheme_width(g string) int`
 
 grapheme_width returns the column width of one grapheme cluster:
-2 for wide bases, ZWJ sequences, VS16 emoji presentation and
-regional-indicator pairs; 1 for a lone combining cluster; 0 for ''.
+2 for wide clusters (CJK, most emoji, regional-indicator pairs);
+1 for a lone combining cluster; 0 for ''.
 
 ### vtui/content.v
 
@@ -983,6 +984,89 @@ its intrinsic width is the sum of the spans' grapheme widths.
 
 ### vtui/cellbuffer.v
 
+#### `pub type Cell = ll.Cell`
+
+Cell is the low-level cell type, defined in the lowlevel submodule
+since 1.0. This alias keeps vtui.Cell working for code that walks
+a painted buffer (e.g. SelectionState).
+
+#### `pub type CellBuffer = ll.CellBuffer`
+
+CellBuffer is the low-level frame buffer type, defined in the
+lowlevel submodule since 1.0. This alias keeps vtui.CellBuffer
+working wherever Stable signatures reference a buffer (e.g.
+SelectionState.text). Creating and painting buffers directly is
+low-level API: use v_tui.vtui.lowlevel.
+
+### vtui/layout.v
+
+#### `pub fn natural_size(node &Node) (int, int)`
+
+natural_size measures a node's natural size: leaves from their
+intrinsic size, containers from the sum/max of children (+ padding);
+explicit sizes override the measured result.
+
+#### `pub fn min_content_size(node &Node) (int, int)`
+
+min_content_size measures the smallest non-overflowing size: text
+leaves take their longest word, other leaves their intrinsic size,
+containers combine children's min-content sizes (single line, plus
+gap and padding). Absolute children are excluded, as in
+natural_size. Explicit width/height override per axis; min/max
+clamps apply last.
+
+#### `pub fn layout_root(mut root Node, width int, height int)`
+
+layout_root lays out the tree with the root at rect (0, 0, width, height).
+
+### vtui/widgets.v
+
+#### `pub fn list_window_range(item_count int, selected int, height int) (int, int)`
+
+list_window_range returns the [start, end) item window of the given
+height that shows `selected`, centered when possible and clamped to
+the item bounds. Height <= 0 or an empty list yields an empty range.
+
+#### `pub fn input_cursor_screen_pos(root &Node, state &InputState) (int, int)`
+
+input_cursor_screen_pos returns the absolute buffer position of the
+input's real cursor for a laid-out tree, to drive App's visible
+cursor (show_cursor). It locates the 'input' node and offsets by the
+widths of the grapheme clusters before the cursor. Accurate for
+plain input_node trees; viewport-windowed nodes may differ when
+scrolled. Returns (0, 0) when no input node exists.
+
+#### `pub fn textarea_visible_start(state &TextareaState, height int) int`
+
+textarea_visible_start returns the first visible line index for a
+viewport of `height` lines: the cursor line is kept inside by
+anchoring the window's bottom at the cursor when scrolled down,
+and at the top otherwise.
+
+#### `pub fn textarea_cursor_screen_pos(root &Node, state &TextareaState) (int, int)`
+
+textarea_cursor_screen_pos returns the absolute buffer position of
+the textarea's real cursor for a laid-out tree (see
+input_cursor_screen_pos); (0, 0) when no textarea node exists.
+
+#### `pub fn scrollbar_geometry(content_h int, view_h int, offset_y int) (int, int)`
+
+scrollbar_geometry returns (thumb_start, thumb_len) in track cells
+for a viewport of view_h cells over content_h cells of content at
+scroll offset offset_y. Content that fits shows a full-track thumb.
+
+#### `pub fn paint_node(mut b CellBuffer, node &Node, inherited tui.Color)`
+
+paint_node draws a node and its descendants into the buffer; text
+backgrounds inherit the nearest effective bg above them (from paint_bg).
+
+#### `pub fn paint_ring(mut b CellBuffer, node &Node, effective tui.Color)`
+
+paint_ring draws the focus border around node's rect into b (full
+buffer clip), using the node's fg and the given effective bg.
+
+### vtui/lowlevel/cellbuffer.v
+
 #### `pub struct Cell`
 
 Cell is one screen cell: the grapheme cluster drawn there (one or
@@ -1125,73 +1209,6 @@ style sequences that actually change between consecutive runs
 Note: term.ui forwards coordinates raw to CUP (1-based, 0->1), so the
 buffer's 0-based coordinates must be +1 here. This is the sole L0
 drawing adapter; all primitive draw calls go through this function.
-
-### vtui/layout.v
-
-#### `pub fn natural_size(node &Node) (int, int)`
-
-natural_size measures a node's natural size: leaves from their
-intrinsic size, containers from the sum/max of children (+ padding);
-explicit sizes override the measured result.
-
-#### `pub fn min_content_size(node &Node) (int, int)`
-
-min_content_size measures the smallest non-overflowing size: text
-leaves take their longest word, other leaves their intrinsic size,
-containers combine children's min-content sizes (single line, plus
-gap and padding). Absolute children are excluded, as in
-natural_size. Explicit width/height override per axis; min/max
-clamps apply last.
-
-#### `pub fn layout_root(mut root Node, width int, height int)`
-
-layout_root lays out the tree with the root at rect (0, 0, width, height).
-
-### vtui/widgets.v
-
-#### `pub fn list_window_range(item_count int, selected int, height int) (int, int)`
-
-list_window_range returns the [start, end) item window of the given
-height that shows `selected`, centered when possible and clamped to
-the item bounds. Height <= 0 or an empty list yields an empty range.
-
-#### `pub fn input_cursor_screen_pos(root &Node, state &InputState) (int, int)`
-
-input_cursor_screen_pos returns the absolute buffer position of the
-input's real cursor for a laid-out tree, to drive App's visible
-cursor (show_cursor). It locates the 'input' node and offsets by the
-widths of the grapheme clusters before the cursor. Accurate for
-plain input_node trees; viewport-windowed nodes may differ when
-scrolled. Returns (0, 0) when no input node exists.
-
-#### `pub fn textarea_visible_start(state &TextareaState, height int) int`
-
-textarea_visible_start returns the first visible line index for a
-viewport of `height` lines: the cursor line is kept inside by
-anchoring the window's bottom at the cursor when scrolled down,
-and at the top otherwise.
-
-#### `pub fn textarea_cursor_screen_pos(root &Node, state &TextareaState) (int, int)`
-
-textarea_cursor_screen_pos returns the absolute buffer position of
-the textarea's real cursor for a laid-out tree (see
-input_cursor_screen_pos); (0, 0) when no textarea node exists.
-
-#### `pub fn scrollbar_geometry(content_h int, view_h int, offset_y int) (int, int)`
-
-scrollbar_geometry returns (thumb_start, thumb_len) in track cells
-for a viewport of view_h cells over content_h cells of content at
-scroll offset offset_y. Content that fits shows a full-track thumb.
-
-#### `pub fn paint_node(mut b CellBuffer, node &Node, inherited tui.Color)`
-
-paint_node draws a node and its descendants into the buffer; text
-backgrounds inherit the nearest effective bg above them (from paint_bg).
-
-#### `pub fn paint_ring(mut b CellBuffer, node &Node, effective tui.Color)`
-
-paint_ring draws the focus border around node's rect into b (full
-buffer clip), using the node's fg and the given effective bg.
 
 ## Known limitations
 
