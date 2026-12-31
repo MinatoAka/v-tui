@@ -2254,3 +2254,266 @@ pub fn radio_group_node_t(state &RadioGroupState, theme Theme) Node {
 	n.id = 'radiogroup'
 	return n
 }
+
+fn lerp_color(a tui.Color, b tui.Color, t f64) tui.Color {
+	mut tt := t
+	if tt < 0 {
+		tt = 0
+	}
+	if tt > 1 {
+		tt = 1
+	}
+	mix := fn [tt] (x int, y int) int {
+		v := int(f64(x) + (f64(y) - f64(x)) * tt + 0.5)
+		if v < 0 {
+			return 0
+		}
+		if v > 255 {
+			return 255
+		}
+		return v
+	}
+	return tui.Color{
+		r: mix(a.r, b.r)
+		g: mix(a.g, b.g)
+		b: mix(a.b, b.b)
+	}
+}
+
+fn truncate_graphemes(s string, max_cols int) string {
+	if max_cols <= 0 {
+		return ''
+	}
+	mut out := ''
+	mut w := 0
+	for g in split_graphemes(s) {
+		gw := grapheme_width(g)
+		if w + gw > max_cols {
+			break
+		}
+		out += g
+		w += gw
+	}
+	return out
+}
+
+fn pad_to_width(s string, cols int) string {
+	w := str_width(s)
+	if w >= cols {
+		return s
+	}
+	return s + ' '.repeat(cols - w)
+}
+
+// ToastState is a transient notification's state: a message plus a
+// tick-based lifetime (`ttl` advances, driven from App.on_tick like
+// SpinnerState). The last quarter of its life fades out by easing
+// the text color toward the toast background.
+pub struct ToastState {
+pub mut:
+	message string
+	ttl     int = 40
+	age     int
+}
+
+// new_toast creates a visible toast with the default lifetime.
+pub fn new_toast(message string) ToastState {
+	return ToastState{
+		message: message
+	}
+}
+
+// show displays `message`, restarting its lifetime.
+pub fn (mut s ToastState) show(message string) {
+	s.message = message
+	s.age = 0
+}
+
+// visible reports whether the toast is currently on screen.
+pub fn (s &ToastState) visible() bool {
+	return s.message.len > 0 && s.ttl > 0 && s.age < s.ttl
+}
+
+// advance ages the toast by one tick; it reports whether the toast
+// is still visible afterwards.
+pub fn (mut s ToastState) advance() bool {
+	if s.visible() {
+		s.age++
+	}
+	return s.visible()
+}
+
+// toast_node builds the toast row (accent background, fading text
+// near end of life) or an empty node when not visible. Id 'toast'.
+pub fn toast_node(state &ToastState, width int) Node {
+	return toast_node_t(state, width, default_theme())
+}
+
+// toast_node_t is toast_node with an explicit theme.
+pub fn toast_node_t(state &ToastState, width int, theme Theme) Node {
+	if !state.visible() || width <= 0 {
+		mut empty := text_node('')
+		empty.id = 'toast'
+		return empty
+	}
+	mut fg := theme.accent_fg
+	p := f64(state.age) / f64(state.ttl)
+	if p > 0.75 {
+		fg = lerp_color(theme.accent_fg, theme.accent, ease_out_cubic((p - 0.75) / 0.25))
+	}
+	text := truncate_graphemes('▎ ${state.message}', width)
+	mut n := span_node([
+		Span{
+			text:   pad_to_width(text, width)
+			fg:     fg
+			bg:     theme.accent
+			has_fg: true
+			has_bg: true
+			bold:   true
+		},
+	])
+	n.id = 'toast'
+	return n
+}
+
+fn dialog_box(title string, body string, hint string, width int, theme Theme, id string) Node {
+	w := if width < 8 { 8 } else { width }
+	inner := w - 2
+	content_cols := inner - 2
+	border_col := theme.border
+	border_span := fn [border_col] (text string) Span {
+		return Span{
+			text:   text
+			fg:     border_col
+			has_fg: true
+		}
+	}
+	mut rows := []Node{}
+	title_text := truncate_graphemes(title, content_cols)
+	top_left := '╭─ '
+	top_right_space := w - str_width(top_left) - str_width(title_text) - 1
+	right_dashes := if top_right_space < 0 { '' } else { '─'.repeat(top_right_space) }
+	rows << span_node([
+		border_span(top_left),
+		Span{
+			text:   title_text
+			fg:     theme.accent
+			has_fg: true
+			bold:   true
+		},
+		border_span(right_dashes + '╮'),
+	])
+	for line in body.split('\n') {
+		rows << span_node([
+			border_span('│ '),
+			Span{
+				text:   pad_to_width(truncate_graphemes(line, content_cols), content_cols)
+				fg:     theme.fg
+				has_fg: true
+			},
+			border_span(' │'),
+		])
+	}
+	if hint.len > 0 {
+		rows << span_node([
+			border_span('│ '),
+			Span{
+				text:   pad_to_width(truncate_graphemes(hint, content_cols), content_cols)
+				fg:     theme.dim_fg
+				has_fg: true
+				italic: true
+			},
+			border_span(' │'),
+		])
+	}
+	rows << span_node([border_span('╰' + '─'.repeat(inner) + '╯')])
+	mut n := container_node(Layout{ direction: .column }, rows)
+	n.focusable = true
+	n.id = id
+	return n
+}
+
+// dialog_node builds a bordered dialog box: accent title on the top
+// border, body lines, and a bottom border, all themed. The box is
+// focusable with id 'dialog'.
+pub fn dialog_node(title string, body string, width int) Node {
+	return dialog_node_t(title, body, width, default_theme())
+}
+
+// dialog_node_t is dialog_node with an explicit theme.
+pub fn dialog_node_t(title string, body string, width int, theme Theme) Node {
+	return dialog_box(title, body, '', width, theme, 'dialog')
+}
+
+// ModalState is a modal dialog's open/reveal state. show() opens it
+// at reveal 0; advance() (from App.on_tick) eases it open; hide()
+// closes it immediately. While open, the modal node is focusable
+// with id 'modal'.
+pub struct ModalState {
+pub mut:
+	open     bool
+	progress f64
+}
+
+// new_modal creates a closed ModalState.
+pub fn new_modal() ModalState {
+	return ModalState{}
+}
+
+// show opens the modal, restarting the reveal animation.
+pub fn (mut s ModalState) show() {
+	s.open = true
+	s.progress = 0
+}
+
+// hide closes the modal immediately.
+pub fn (mut s ModalState) hide() {
+	s.open = false
+	s.progress = 0
+}
+
+// is_open reports whether the modal is currently shown.
+pub fn (s &ModalState) is_open() bool {
+	return s.open
+}
+
+// advance moves the opening reveal forward by one frame step (1/12)
+// and returns the new raw progress.
+pub fn (mut s ModalState) advance() f64 {
+	if s.open {
+		s.progress += 1.0 / 12.0
+		if s.progress > 1 {
+			s.progress = 1
+		}
+	}
+	return s.progress
+}
+
+// modal_node builds the modal dialog (same box as dialog_node plus
+// an '[Enter] OK   [Esc] Cancel' hint row) revealed according to the
+// state's eased progress. Closed modals render an empty node.
+pub fn modal_node(state &ModalState, title string, body string, width int) Node {
+	return modal_node_t(state, title, body, width, default_theme())
+}
+
+// modal_node_t is modal_node with an explicit theme.
+pub fn modal_node_t(state &ModalState, title string, body string, width int, theme Theme) Node {
+	if !state.is_open() {
+		mut empty := text_node('')
+		empty.id = 'modal'
+		return empty
+	}
+	full := dialog_box(title, body, '[Enter] OK   [Esc] Cancel', width, theme, 'modal')
+	eased := ease_out_cubic(state.progress)
+	mut visible_rows := int(eased * f64(full.children.len) + 0.999)
+	if visible_rows < 1 {
+		visible_rows = 1
+	}
+	if visible_rows >= full.children.len {
+		return full
+	}
+	mut n := container_node(Layout{ direction: .column }, full.children[..visible_rows])
+	n.focusable = true
+	n.id = 'modal'
+	return n
+}

@@ -176,6 +176,23 @@ fn stable_titles() map[string]bool {
 		'pub fn (mut s RadioGroupState) set_selected(i int) bool':                                                                                true
 		'pub fn radio_group_node(state &RadioGroupState) Node':                                                                                   true
 		'pub fn radio_group_node_t(state &RadioGroupState, theme Theme) Node':                                                                    true
+		'pub struct ToastState':                                                                                                                  true
+		'pub fn new_toast(message string) ToastState':                                                                                            true
+		'pub fn (mut s ToastState) show(message string)':                                                                                         true
+		'pub fn (s &ToastState) visible() bool':                                                                                                  true
+		'pub fn (mut s ToastState) advance() bool':                                                                                               true
+		'pub fn toast_node(state &ToastState, width int) Node':                                                                                   true
+		'pub fn toast_node_t(state &ToastState, width int, theme Theme) Node':                                                                    true
+		'pub fn dialog_node(title string, body string, width int) Node':                                                                          true
+		'pub fn dialog_node_t(title string, body string, width int, theme Theme) Node':                                                           true
+		'pub struct ModalState':                                                                                                                  true
+		'pub fn new_modal() ModalState':                                                                                                          true
+		'pub fn (mut s ModalState) show()':                                                                                                       true
+		'pub fn (mut s ModalState) hide()':                                                                                                       true
+		'pub fn (s &ModalState) is_open() bool':                                                                                                  true
+		'pub fn (mut s ModalState) advance() f64':                                                                                                true
+		'pub fn modal_node(state &ModalState, title string, body string, width int) Node':                                                        true
+		'pub fn modal_node_t(state &ModalState, title string, body string, width int, theme Theme) Node':                                         true
 	}
 }
 

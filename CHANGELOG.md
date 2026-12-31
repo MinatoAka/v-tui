@@ -9,6 +9,20 @@ Low-level API may change at any time.
 
 _(nothing yet)_
 
+## [1.2.0] - 2026-12-31
+
+New widgets (Stable API additions, backward compatible):
+
+- **Modal/Dialog**: bordered themed dialog box (`dialog_node`/
+  `dialog_node_t`) and `ModalState` with eased reveal animation
+  driven from `on_tick` (`modal_node`/`modal_node_t`), focusable
+  for the focus ring.
+- **Toast**: transient notification (`ToastState`, `toast_node`/
+  `toast_node_t`) with tick-based lifetime and eased fade-out.
+
+The demo shows both: press M for the modal dialog and T for a
+toast (when the textarea is not focused).
+
 ## [1.1.0] - 2026-12-31
 
 New widgets (Stable API additions, backward compatible):

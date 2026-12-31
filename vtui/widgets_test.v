@@ -1041,6 +1041,67 @@ fn test_checkbox_toggle_and_keys() {
 	assert checkbox_node_t(&s, 'x', light_theme()).focusable
 }
 
+fn row_width(n Node) int {
+	mut w := 0
+	for s in n.spans {
+		w += str_width(s.text)
+	}
+	return w
+}
+
+fn test_toast_lifecycle_and_fade() {
+	mut s := new_toast('saved')
+	assert s.visible()
+	n := toast_node(&s, 20)
+	assert n.id == 'toast'
+	assert n.spans[0].text.contains('saved')
+	assert row_width(n) == 20
+	for _ in 0 .. s.ttl {
+		s.advance()
+	}
+	assert !s.visible()
+	assert toast_node(&s, 20).text == ''
+	s.show('again')
+	assert s.visible()
+	assert toast_node_t(&s, 10, light_theme()).spans[0].text.contains('again')
+}
+
+fn test_dialog_box_shape() {
+	n := dialog_node('Hi', 'line one\nline two', 16)
+	assert n.id == 'dialog'
+	assert n.focusable
+	// top border + 2 body lines + bottom border
+	assert n.children.len == 4
+	for row in n.children {
+		assert row_width(row) == 16
+	}
+	assert n.children[0].spans[1].text == 'Hi'
+	assert n.children[1].spans[1].text.trim_space() == 'line one'
+	assert dialog_node_t('T', 'b', 10, light_theme()).children.len == 3
+}
+
+fn test_modal_open_reveal_close() {
+	mut s := new_modal()
+	assert !s.is_open()
+	assert modal_node(&s, 'T', 'body', 20).children.len == 0
+	s.show()
+	assert s.is_open()
+	// reveal: first advance already shows the top border row
+	s.advance()
+	partial := modal_node(&s, 'T', 'body', 20)
+	assert partial.children.len >= 1
+	assert partial.id == 'modal'
+	for _ in 0 .. 20 {
+		s.advance()
+	}
+	full := modal_node(&s, 'T', 'body', 20)
+	// top + body + hint + bottom
+	assert full.children.len == 4
+	s.hide()
+	assert !s.is_open()
+	assert modal_node_t(&s, 'T', 'body', 20, light_theme()).children.len == 0
+}
+
 fn test_radio_group_selection() {
 	mut s := new_radio_group(['a', 'b', 'c'], 5)
 	assert s.selected == 2

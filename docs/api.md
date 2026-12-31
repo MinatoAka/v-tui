@@ -1113,6 +1113,104 @@ focusable with id 'radiogroup'.
 
 radio_group_node_t is radio_group_node with an explicit theme.
 
+#### `pub struct ToastState`
+
+ToastState is a transient notification's state: a message plus a
+tick-based lifetime (`ttl` advances, driven from App.on_tick like
+SpinnerState). The last quarter of its life fades out by easing
+the text color toward the toast background.
+
+```v
+pub struct ToastState {
+pub mut:
+message string
+ttl     int = 40
+age     int
+}
+```
+
+#### `pub fn new_toast(message string) ToastState`
+
+new_toast creates a visible toast with the default lifetime.
+
+#### `pub fn (mut s ToastState) show(message string)`
+
+show displays `message`, restarting its lifetime.
+
+#### `pub fn (s &ToastState) visible() bool`
+
+visible reports whether the toast is currently on screen.
+
+#### `pub fn (mut s ToastState) advance() bool`
+
+advance ages the toast by one tick; it reports whether the toast
+is still visible afterwards.
+
+#### `pub fn toast_node(state &ToastState, width int) Node`
+
+toast_node builds the toast row (accent background, fading text
+near end of life) or an empty node when not visible. Id 'toast'.
+
+#### `pub fn toast_node_t(state &ToastState, width int, theme Theme) Node`
+
+toast_node_t is toast_node with an explicit theme.
+
+#### `pub fn dialog_node(title string, body string, width int) Node`
+
+dialog_node builds a bordered dialog box: accent title on the top
+border, body lines, and a bottom border, all themed. The box is
+focusable with id 'dialog'.
+
+#### `pub fn dialog_node_t(title string, body string, width int, theme Theme) Node`
+
+dialog_node_t is dialog_node with an explicit theme.
+
+#### `pub struct ModalState`
+
+ModalState is a modal dialog's open/reveal state. show() opens it
+at reveal 0; advance() (from App.on_tick) eases it open; hide()
+closes it immediately. While open, the modal node is focusable
+with id 'modal'.
+
+```v
+pub struct ModalState {
+pub mut:
+open     bool
+progress f64
+}
+```
+
+#### `pub fn new_modal() ModalState`
+
+new_modal creates a closed ModalState.
+
+#### `pub fn (mut s ModalState) show()`
+
+show opens the modal, restarting the reveal animation.
+
+#### `pub fn (mut s ModalState) hide()`
+
+hide closes the modal immediately.
+
+#### `pub fn (s &ModalState) is_open() bool`
+
+is_open reports whether the modal is currently shown.
+
+#### `pub fn (mut s ModalState) advance() f64`
+
+advance moves the opening reveal forward by one frame step (1/12)
+and returns the new raw progress.
+
+#### `pub fn modal_node(state &ModalState, title string, body string, width int) Node`
+
+modal_node builds the modal dialog (same box as dialog_node plus
+an '[Enter] OK   [Esc] Cancel' hint row) revealed according to the
+state's eased progress. Closed modals render an empty node.
+
+#### `pub fn modal_node_t(state &ModalState, title string, body string, width int, theme Theme) Node`
+
+modal_node_t is modal_node with an explicit theme.
+
 ## Low-level API
 
 ### vtui/cellbuffer.v

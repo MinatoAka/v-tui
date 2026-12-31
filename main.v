@@ -21,6 +21,8 @@ mut:
 	spinner         vtui.SpinnerState
 	spinner_last_ms i64
 	chart           vtui.ChartState
+	modal           vtui.ModalState
+	toast           vtui.ToastState
 }
 
 const chart_data = [1.0, 3.0, 2.0, 5.0, 4.0, 7.0, 6.0, 9.0, 8.0, 11.0]
@@ -146,10 +148,19 @@ fn build_tree(st &DemoState) vtui.Node {
 	}, indigo, [
 		vtui.text_node(footer_text),
 	])
+	mut modal := vtui.modal_node_t(st.modal, 'Dialog',
+		'Modal demo: themed border, focus ring,\nand an eased reveal.', 38, st.theme)
+	modal.layout.absolute = true
+	modal.layout.offset_x = 21
+	modal.layout.offset_y = 5
+	mut toast := vtui.toast_node_t(st.toast, 46, st.theme)
+	toast.layout.absolute = true
+	toast.layout.offset_x = 30
+	toast.layout.offset_y = 3
 	return vtui.box(vtui.Layout{
 		direction: .column
 		align:     .stretch
-	}, dark, [header, body, footer])
+	}, dark, [header, body, footer, modal, toast])
 }
 
 fn demo_key(mut st &DemoState, mut app &vtui.App, e &tui.Event) bool {
@@ -172,6 +183,24 @@ fn demo_key(mut st &DemoState, mut app &vtui.App, e &tui.Event) bool {
 		app.cursor_style = 5
 	} else {
 		app.show_cursor = false
+	}
+	if st.modal.is_open() {
+		if e.code == .escape || e.code == .enter {
+			st.modal.hide()
+			st.toast.show('Dialog closed')
+			return true
+		}
+		return true
+	}
+	if st.focus != 0 {
+		if e.code == .m {
+			st.modal.show()
+			return true
+		}
+		if e.code == .t {
+			st.toast.show('Hello from toast')
+			return true
+		}
 	}
 	if e.code == .escape {
 		return false
@@ -273,6 +302,7 @@ fn main() {
 		theme:   vtui.default_theme()
 		tabs:    vtui.new_tabs_state(['Counter', 'About'])
 		spinner: vtui.new_spinner()
+		toast:   vtui.new_toast('Welcome — press M for dialog, T for toast')
 		count:   vtui.signal(0)
 		tracker: vtui.new_tracker()
 		list:    vtui.new_list_state([
@@ -298,6 +328,8 @@ fn main() {
 			if st.chart.reveal >= 1.0 {
 				st.chart.set_reveal(0)
 			}
+			st.modal.advance()
+			st.toast.advance()
 			return true
 		}
 		return false
