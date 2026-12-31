@@ -6,6 +6,10 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+- Textarea widget: multi-line editing state (`TextareaState` with
+  grapheme cursor, line merge/split, paste of multi-line chunks) and
+  `textarea_node` viewport rendering that keeps the cursor line
+  visible; the demo's input box now uses it.
 - Text depth: styled spans (`Span` + `span_node`) — multiple
   independently styled runs in one text node (per-span fg/bg with
   inheritance, additive attributes), plus `text_align`

@@ -436,6 +436,364 @@ pub fn input_cursor_screen_pos(root &Node, state &InputState) (int, int) {
 	return node.x + dx, node.y
 }
 
+fn text_lines(text string) []string {
+	return text.split('\n')
+}
+
+fn line_graphemes(line string) []string {
+	return split_graphemes(line)
+}
+
+fn join_lines(lines []string) string {
+	return lines.join('\n')
+}
+
+// TextareaState is the multi-line Textarea widget's state: text plus a
+// cursor as (line, grapheme column). All editing stays grapheme-whole.
+pub struct TextareaState {
+pub mut:
+	text        string
+	cursor_line int
+	cursor_col  int
+}
+
+// handle_key applies one key event to the textarea: enter inserts a
+// line break, backspace/delete erase whole graphemes (merging lines at
+// boundaries), arrows/home/end move by grapheme (up/down clamp the
+// column to the target line). Text input (one event chunk, may contain
+// newlines from paste) is inserted at the cursor. Returns true when
+// the state changed or enter was pressed.
+pub fn (mut s TextareaState) handle_key(code tui.KeyCode, input string) bool {
+	mut lines := text_lines(s.text)
+	if s.cursor_line < 0 {
+		s.cursor_line = 0
+	}
+	if s.cursor_line >= lines.len {
+		s.cursor_line = lines.len - 1
+	}
+	mut cur_line_clusters := line_graphemes(lines[s.cursor_line])
+	if s.cursor_col < 0 {
+		s.cursor_col = 0
+	}
+	if s.cursor_col > cur_line_clusters.len {
+		s.cursor_col = cur_line_clusters.len
+	}
+	mut changed := true
+	match code {
+		.backspace {
+			if s.cursor_col > 0 {
+				mut nc := []string{}
+				for i, c in cur_line_clusters {
+					if i != s.cursor_col - 1 {
+						nc << c
+					}
+				}
+				cur_line_clusters = nc.clone()
+				s.cursor_col--
+			} else if s.cursor_line > 0 {
+				prev_len := line_graphemes(lines[s.cursor_line - 1]).len
+				mut merged := line_graphemes(lines[s.cursor_line - 1])
+				for c in cur_line_clusters {
+					merged << c
+				}
+				lines.delete(s.cursor_line)
+				s.cursor_line--
+				s.cursor_col = prev_len
+				lines[s.cursor_line] = join_clusters(merged)
+				s.text = join_lines(lines)
+				return true
+			} else {
+				return false
+			}
+		}
+		.delete {
+			if s.cursor_col < cur_line_clusters.len {
+				mut nc := []string{}
+				for i, c in cur_line_clusters {
+					if i != s.cursor_col {
+						nc << c
+					}
+				}
+				cur_line_clusters = nc.clone()
+			} else if s.cursor_line < lines.len - 1 {
+				next := line_graphemes(lines[s.cursor_line + 1])
+				mut merged := cur_line_clusters.clone()
+				for c in next {
+					merged << c
+				}
+				lines.delete(s.cursor_line + 1)
+				lines[s.cursor_line] = join_clusters(merged)
+				s.text = join_lines(lines)
+				return true
+			} else {
+				return false
+			}
+		}
+		else {
+			changed = s.textarea_edit(code, input)
+			if !changed {
+				return false
+			}
+			// textarea_edit already rewrote s.text from its own line
+			// model; nothing else to synchronize here.
+			return true
+		}
+	}
+	lines[s.cursor_line] = join_clusters(cur_line_clusters)
+	s.text = join_lines(lines)
+	return changed
+}
+
+fn (mut s TextareaState) textarea_edit(code tui.KeyCode, input string) bool {
+	// Navigation and insertion operate on a fresh line/cluster model;
+	// backspace/delete are handled by handle_key itself.
+	mut lines := text_lines(s.text)
+	if s.cursor_line >= lines.len {
+		s.cursor_line = lines.len - 1
+	}
+	match code {
+		.left {
+			if s.cursor_col > 0 {
+				s.cursor_col--
+				return true
+			}
+			if s.cursor_line > 0 {
+				s.cursor_line--
+				s.cursor_col = line_graphemes(lines[s.cursor_line]).len
+				return true
+			}
+			return false
+		}
+		.right {
+			cur_len := line_graphemes(lines[s.cursor_line]).len
+			if s.cursor_col < cur_len {
+				s.cursor_col++
+				return true
+			}
+			if s.cursor_line < lines.len - 1 {
+				s.cursor_line++
+				s.cursor_col = 0
+				return true
+			}
+			return false
+		}
+		.up {
+			if s.cursor_line == 0 {
+				return false
+			}
+			s.cursor_line--
+			target_len := line_graphemes(lines[s.cursor_line]).len
+			if s.cursor_col > target_len {
+				s.cursor_col = target_len
+			}
+			return true
+		}
+		.down {
+			if s.cursor_line >= lines.len - 1 {
+				return false
+			}
+			s.cursor_line++
+			target_len := line_graphemes(lines[s.cursor_line]).len
+			if s.cursor_col > target_len {
+				s.cursor_col = target_len
+			}
+			return true
+		}
+		.home {
+			if s.cursor_col == 0 {
+				return false
+			}
+			s.cursor_col = 0
+			return true
+		}
+		.end {
+			cur_len := line_graphemes(lines[s.cursor_line]).len
+			if s.cursor_col == cur_len {
+				return false
+			}
+			s.cursor_col = cur_len
+			return true
+		}
+		.enter {
+			cur := line_graphemes(lines[s.cursor_line])
+			mut left := []string{}
+			mut right := []string{}
+			for i, c in cur {
+				if i < s.cursor_col {
+					left << c
+				} else {
+					right << c
+				}
+			}
+			lines[s.cursor_line] = join_clusters(left)
+			lines.insert(s.cursor_line + 1, join_clusters(right))
+			s.cursor_line++
+			s.cursor_col = 0
+			s.text = join_lines(lines)
+			return true
+		}
+		else {
+			mut filtered := []rune{}
+			for r in input.runes() {
+				if r == `\n` || r >= ` ` {
+					filtered << r
+				}
+			}
+			if filtered.len == 0 {
+				return false
+			}
+			// Insert chunk by chunk, splitting lines on '\n' (paste).
+			mut first_seg := true
+			for seg in filtered.string().split('\n') {
+				if !first_seg {
+					// newline separator between segments: break line
+					cur := line_graphemes(lines[s.cursor_line])
+					mut left := []string{}
+					mut right := []string{}
+					for i, c in cur {
+						if i < s.cursor_col {
+							left << c
+						} else {
+							right << c
+						}
+					}
+					lines[s.cursor_line] = join_clusters(left)
+					lines.insert(s.cursor_line + 1, join_clusters(right))
+					s.cursor_line++
+					s.cursor_col = 0
+				}
+				first_seg = false
+				if seg.len == 0 {
+					continue
+				}
+				cur := line_graphemes(lines[s.cursor_line])
+				ins := split_graphemes(seg)
+				mut nc := []string{}
+				for i in 0 .. s.cursor_col {
+					nc << cur[i]
+				}
+				for c in ins {
+					nc << c
+				}
+				for i in s.cursor_col .. cur.len {
+					nc << cur[i]
+				}
+				lines[s.cursor_line] = join_clusters(nc)
+				s.cursor_col += ins.len
+			}
+			s.text = join_lines(lines)
+			return true
+		}
+	}
+}
+
+// textarea_visible_start returns the first visible line index for a
+// viewport of `height` lines: the cursor line is kept inside by
+// anchoring the window's bottom at the cursor when scrolled down,
+// and at the top otherwise.
+pub fn textarea_visible_start(state &TextareaState, height int) int {
+	if height <= 0 {
+		return 0
+	}
+	line_count := text_lines(state.text).len
+	if line_count <= height {
+		return 0
+	}
+	mut start := state.cursor_line - height + 1
+	if start < 0 {
+		start = 0
+	}
+	max_start := line_count - height
+	if start > max_start {
+		start = max_start
+	}
+	return start
+}
+
+// textarea_display_line renders one line with the '_' cursor marker
+// inserted at the cursor column when this is the cursor line.
+fn textarea_display_line(line string, is_cursor_line bool, cursor_col int) string {
+	if !is_cursor_line {
+		return line
+	}
+	clusters := split_graphemes(line)
+	mut col := cursor_col
+	if col < 0 {
+		col = 0
+	}
+	if col > clusters.len {
+		col = clusters.len
+	}
+	mut display := []string{}
+	for i, c in clusters {
+		if i == col {
+			display << '_'
+		}
+		display << c
+	}
+	if col == clusters.len {
+		display << '_'
+	}
+	return join_clusters(display)
+}
+
+// textarea_node builds a multi-line Textarea node: a column of the
+// visible `height` lines (window keeps the cursor line visible) with
+// the '_' cursor marker on the cursor line. The container carries
+// explicit width/height; lines longer than width paint past the edge
+// (no horizontal scrolling in this MVP).
+pub fn textarea_node(state &TextareaState, width int, height int) Node {
+	mut eff_h := height
+	if eff_h <= 0 {
+		eff_h = 1
+	}
+	lines := text_lines(state.text)
+	start := textarea_visible_start(state, eff_h)
+	mut end := start + eff_h
+	if end > lines.len {
+		end = lines.len
+	}
+	mut rows := []Node{}
+	for i in start .. end {
+		rows << text_node(textarea_display_line(lines[i], i == state.cursor_line,
+			state.cursor_col))
+	}
+	mut n := container_node(Layout{
+		direction: .column
+		width:     width
+		height:    eff_h
+	}, rows)
+	n.focusable = true
+	n.id = 'textarea'
+	return n
+}
+
+// textarea_cursor_screen_pos returns the absolute buffer position of
+// the textarea's real cursor for a laid-out tree (see
+// input_cursor_screen_pos); (0, 0) when no textarea node exists.
+pub fn textarea_cursor_screen_pos(root &Node, state &TextareaState) (int, int) {
+	node := find_by_id(root, 'textarea') or { return 0, 0 }
+	lines := text_lines(state.text)
+	start := textarea_visible_start(state, node.h)
+	mut row := state.cursor_line - start
+	if row < 0 {
+		row = 0
+	}
+	if row >= node.h {
+		row = node.h - 1
+	}
+	clusters := line_graphemes(lines[state.cursor_line])
+	mut col := state.cursor_col
+	if col > clusters.len {
+		col = clusters.len
+	}
+	mut dx := 0
+	for i in 0 .. col {
+		dx += grapheme_width(clusters[i])
+	}
+	return node.x + dx, node.y + row
+}
+
 // wrapped_text_node builds a column of text lines wrapped to `width`
 // columns: greedy word wrap on spaces (runs of spaces collapse), with
 // overlong words hard-broken by columns. Width <= 0 falls back to

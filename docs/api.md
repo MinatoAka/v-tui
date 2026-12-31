@@ -694,6 +694,50 @@ widths of the grapheme clusters before the cursor. Accurate for
 plain input_node trees; viewport-windowed nodes may differ when
 scrolled. Returns (0, 0) when no input node exists.
 
+### `pub struct TextareaState`
+
+TextareaState is the multi-line Textarea widget's state: text plus a
+cursor as (line, grapheme column). All editing stays grapheme-whole.
+
+```v
+pub struct TextareaState {
+pub mut:
+text        string
+cursor_line int
+cursor_col  int
+}
+```
+
+### `pub fn (mut s TextareaState) handle_key(code tui.KeyCode, input string) bool`
+
+handle_key applies one key event to the textarea: enter inserts a
+line break, backspace/delete erase whole graphemes (merging lines at
+boundaries), arrows/home/end move by grapheme (up/down clamp the
+column to the target line). Text input (one event chunk, may contain
+newlines from paste) is inserted at the cursor. Returns true when
+the state changed or enter was pressed.
+
+### `pub fn textarea_visible_start(state &TextareaState, height int) int`
+
+textarea_visible_start returns the first visible line index for a
+viewport of `height` lines: the cursor line is kept inside by
+anchoring the window's bottom at the cursor when scrolled down,
+and at the top otherwise.
+
+### `pub fn textarea_node(state &TextareaState, width int, height int) Node`
+
+textarea_node builds a multi-line Textarea node: a column of the
+visible `height` lines (window keeps the cursor line visible) with
+the '_' cursor marker on the cursor line. The container carries
+explicit width/height; lines longer than width paint past the edge
+(no horizontal scrolling in this MVP).
+
+### `pub fn textarea_cursor_screen_pos(root &Node, state &TextareaState) (int, int)`
+
+textarea_cursor_screen_pos returns the absolute buffer position of
+the textarea's real cursor for a laid-out tree (see
+input_cursor_screen_pos); (0, 0) when no textarea node exists.
+
 ### `pub fn wrapped_text_node(text string, width int) Node`
 
 wrapped_text_node builds a column of text lines wrapped to `width`

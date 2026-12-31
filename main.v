@@ -9,7 +9,7 @@ import vtui
 
 struct DemoState {
 mut:
-	input     vtui.InputState
+	input     vtui.TextareaState
 	list      vtui.ListState
 	progress  f64 = 0.5
 	focus     int // 0=input, 1=list, 2=counter (synced from FocusState)
@@ -59,11 +59,11 @@ fn build_tree(st &DemoState) vtui.Node {
 	}, [
 		vtui.box(vtui.Layout{
 			direction: .column
-			height:    5
+			height:    7
 			padding:   1
 		}, slate, [
 			vtui.text_node(input_title),
-			vtui.input_node_width(st.input, 24),
+			vtui.textarea_node(st.input, 24, 3),
 			vtui.text_node('(type text here)'),
 		]),
 		vtui.box(vtui.Layout{
@@ -135,7 +135,7 @@ fn build_tree(st &DemoState) vtui.Node {
 
 fn demo_key(mut st &DemoState, mut app &vtui.App, e &tui.Event) bool {
 	if st.focus == 0 {
-		cx, cy := vtui.input_cursor_screen_pos(&app.last_root, st.input)
+		cx, cy := vtui.textarea_cursor_screen_pos(&app.last_root, st.input)
 		app.show_cursor = true
 		app.cursor_x = cx
 		app.cursor_y = cy
@@ -257,6 +257,11 @@ fn demo_mouse(mut st &DemoState, app &vtui.App, e &tui.Event) bool {
 
 fn main() {
 	mut st := &DemoState{
+		input:    vtui.TextareaState{
+			text:        'multi\nline\ntext'
+			cursor_line: 2
+			cursor_col:  4
+		}
 		progress: 0.5
 		count:    vtui.signal(0)
 		tracker:  vtui.new_tracker()

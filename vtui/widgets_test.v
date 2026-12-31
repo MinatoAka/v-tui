@@ -434,6 +434,89 @@ fn test_text_align_center_and_right() {
 	assert b2.get_cell(8, 0).ch == 'h' && b2.get_cell(9, 0).ch == 'i'
 }
 
+fn test_textarea_typing_and_enter_split() {
+	mut s := TextareaState{}
+	assert s.handle_key(.null, 'hello')
+	assert s.text == 'hello' && s.cursor_line == 0 && s.cursor_col == 5
+	assert s.handle_key(.enter, '')
+	assert s.text == 'hello\n'
+	assert s.cursor_line == 1 && s.cursor_col == 0
+	assert s.handle_key(.null, 'world')
+	assert s.text == 'hello\nworld'
+}
+
+fn test_textarea_backspace_merges_lines_at_start() {
+	mut s := TextareaState{ text: 'ab\ncd', cursor_line: 1, cursor_col: 0 }
+	assert s.handle_key(.backspace, '')
+	assert s.text == 'abcd'
+	assert s.cursor_line == 0 && s.cursor_col == 2
+	assert s.handle_key(.backspace, '')
+	// cursor was after 'ab': deletes 'b'
+	assert s.text == 'acd' && s.cursor_col == 1
+}
+
+fn test_textarea_up_down_clamp_column() {
+	mut s := TextareaState{ text: 'abcd\nx\nwxyz', cursor_line: 0, cursor_col: 4 }
+	assert s.handle_key(.down, '')
+	assert s.cursor_line == 1 && s.cursor_col == 1
+	assert s.handle_key(.down, '')
+	assert s.cursor_line == 2 && s.cursor_col == 1
+	assert !s.handle_key(.down, '')
+	assert s.handle_key(.up, '')
+	assert s.cursor_line == 1 && s.cursor_col == 1
+}
+
+fn test_textarea_left_right_wrap_lines() {
+	mut s := TextareaState{ text: 'ab\ncd', cursor_line: 1, cursor_col: 0 }
+	assert s.handle_key(.left, '')
+	assert s.cursor_line == 0 && s.cursor_col == 2
+	assert s.handle_key(.right, '')
+	assert s.cursor_line == 1 && s.cursor_col == 0
+}
+
+fn test_textarea_delete_at_line_end_merges_next() {
+	mut s := TextareaState{ text: 'ab\ncd', cursor_line: 0, cursor_col: 2 }
+	assert s.handle_key(.delete, '')
+	assert s.text == 'abcd'
+	assert s.cursor_line == 0 && s.cursor_col == 2
+}
+
+fn test_textarea_paste_multiline_chunk() {
+	mut s := TextareaState{ text: 'x', cursor_col: 1 }
+	assert s.handle_key(.null, 'ab\ncd\nef')
+	assert s.text == 'xab\ncd\nef'
+	assert s.cursor_line == 2 && s.cursor_col == 2
+}
+
+fn test_textarea_backspace_deletes_whole_grapheme() {
+	mut s := TextareaState{ text: 'a👨‍👩‍👧b', cursor_line: 0, cursor_col: 2 }
+	assert s.handle_key(.backspace, '')
+	assert s.text == 'ab'
+	assert s.cursor_col == 1
+}
+
+fn test_textarea_node_window_keeps_cursor_visible() {
+	st := TextareaState{
+		text:        'l0\nl1\nl2\nl3\nl4\nl5\nl6\nl7\nl8\nl9'
+		cursor_line: 9
+		cursor_col:  2
+	}
+	n := textarea_node(st, 10, 3)
+	assert n.children.len == 3
+	assert n.children[0].text == 'l7'
+	assert n.children[2].text == 'l9_'
+	assert n.focusable && n.id == 'textarea'
+	assert n.layout.width == 10 && n.layout.height == 3
+}
+
+fn test_textarea_cursor_screen_pos() {
+	st := TextareaState{ text: 'ab\ncd', cursor_line: 1, cursor_col: 1 }
+	mut root := textarea_node(st, 10, 2)
+	layout_root(mut root, 10, 2)
+	x, y := textarea_cursor_screen_pos(&root, st)
+	assert x == 1 && y == 1
+}
+
 fn test_wrapped_text_empty_is_one_line() {
 	n := wrapped_text_node('', 5)
 	assert n.children.len == 1
