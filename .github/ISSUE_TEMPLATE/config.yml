@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: API reference
+    url: https://github.com/MinatoAka/v-tui/blob/main/docs/api.md
+    about: Stable vs Low-level tiers and the full generated API surface
+  - name: Releases & changelog
+    url: https://github.com/MinatoAka/v-tui/releases
+    about: Version history and release notes (see CHANGELOG.md in the repo)

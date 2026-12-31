@@ -1,0 +1,47 @@
+name: Feature request
+description: Suggest an improvement, widget, or API addition
+title: "feat: "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem / use case
+      description: What are you trying to build, and what is missing today?
+    validations:
+      required: true
+  - type: textarea
+    id: solution
+    attributes:
+      label: Proposed solution
+      description: |
+        Sketch the API or widget you have in mind (signatures help), and
+        how it should behave with keyboard/mouse, themes, and focus.
+    validations:
+      required: true
+  - type: dropdown
+    id: tier
+    attributes:
+      label: API tier
+      description: |
+        Stable = public surface (App, callbacks, widgets and their state,
+        Theme, Node/Layout scene construction, hit-test/focus queries,
+        reactive primitives) — breaking changes only in major releases.
+        Low-level = renderer plumbing, layout measurement, and
+        paint/geometry helpers for custom renderers — may change anytime.
+      options:
+        - Stable API
+        - Low-level API
+        - Not sure — please advise
+    validations:
+      required: true
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives considered
+      description: Workarounds you tried, or how other TUI frameworks solve this.
+  - type: textarea
+    id: context
+    attributes:
+      label: Additional context
+      description: Mockups, terminal captures, links, or anything else relevant.
