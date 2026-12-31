@@ -72,7 +72,7 @@ fn main() {
 		eprintln('error: run from the repo root (vtui/ not found here)')
 		exit(1)
 	}
-	files := ['app.v', 'cellbuffer.v', 'content.v', 'layout.v', 'reactive.v', 'widgets.v']
+	files := ['app.v', 'cellbuffer.v', 'content.v', 'layout.v', 'reactive.v', 'theme.v', 'widgets.v']
 	mut out := []string{}
 	out << '# v-tui API reference'
 	out << ''

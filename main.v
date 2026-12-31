@@ -17,6 +17,7 @@ mut:
 	count        vtui.Signal[int]
 	tracker      vtui.Tracker
 	scroll       vtui.ScrollState
+	theme        vtui.Theme
 	tabs         vtui.TabsState
 	spinner      vtui.SpinnerState
 	spinner_tick int
@@ -76,7 +77,7 @@ fn build_tree(st &DemoState) vtui.Node {
 			padding:   1
 		}, slate, [
 			vtui.text_node(list_title),
-			vtui.list_node_window(st.list.items, st.list.selected, 28, 3),
+			vtui.list_node_window_t(st.list.items, st.list.selected, 28, 3, st.theme),
 		]),
 	])
 	percent := int(st.slider.ratio() * 100 + 0.5)
@@ -104,7 +105,7 @@ fn build_tree(st &DemoState) vtui.Node {
 			padding:   1
 		}, blue, if st.tabs.selected == 0 {
 			[
-				vtui.tabs_node(st.tabs),
+				vtui.tabs_node_t(st.tabs, st.theme),
 				vtui.text_node(counter_title),
 				count_node,
 				vtui.text_node('(Up/Down or +/-, Left/Right tabs)'),
@@ -112,7 +113,7 @@ fn build_tree(st &DemoState) vtui.Node {
 			]
 		} else {
 			[
-				vtui.tabs_node(st.tabs),
+				vtui.tabs_node_t(st.tabs, st.theme),
 				vtui.markdown_node('# About v-tui\n\n- **tabs** & spinner\n- `code_block_node` renders source', 34),
 			]
 		}),
@@ -269,6 +270,7 @@ fn main() {
 			cursor_col:  4
 		}
 		slider:  vtui.new_slider_state(0, 1, 0, 0.5)
+		theme:   vtui.default_theme()
 		tabs:    vtui.new_tabs_state(['Counter', 'About'])
 		spinner: vtui.new_spinner()
 		count:   vtui.signal(0)

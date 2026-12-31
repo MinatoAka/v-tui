@@ -372,16 +372,22 @@ pub fn (mut s TabsState) set_selected(i int) bool {
 // indigo, others dim; each label node carries id 'tab:<index>'.
 // The container is focusable with id 'tabs'.
 pub fn tabs_node(state &TabsState) Node {
+	return tabs_node_t(state, default_theme())
+}
+
+// tabs_node_t is tabs_node with an explicit theme for selection colors.
+pub fn tabs_node_t(state &TabsState, theme Theme) Node {
 	mut cells := []Node{}
 	for i, label in state.labels {
 		mut cell := text_node(label)
 		cell.id = 'tab:${i}'
 		if i == state.selected {
-			cell.bg = tui.Color{ r: 63, g: 81, b: 181 }
+			cell.bg = theme.accent
+			cell.fg = theme.accent_fg
 			cell.paint_bg = true
 			cell.bold = true
 		} else {
-			cell.fg = tui.Color{ r: 170, g: 170, b: 170 }
+			cell.fg = theme.dim_fg
 		}
 		cells << cell
 	}
@@ -502,6 +508,11 @@ pub fn (mut f FocusState) handle_key(root &Node, e &tui.Event) ?&Node {
 // list_node builds a column Node with one row per item; the selected row
 // is marked with '> ' on an indigo background.
 pub fn list_node(items []string, selected int, width int) Node {
+	return list_node_t(items, selected, width, default_theme())
+}
+
+// list_node_t is list_node with an explicit theme for selection colors.
+pub fn list_node_t(items []string, selected int, width int, theme Theme) Node {
 	mut rows := []Node{}
 	for i, item in items {
 		mut prefix := '  '
@@ -511,10 +522,11 @@ pub fn list_node(items []string, selected int, width int) Node {
 		mut row := text_node(prefix + item)
 		row.id = 'item:${i}'
 		if i == selected {
-			row.bg = tui.Color{ r: 63, g: 81, b: 181 }
+			row.bg = theme.accent
+			row.fg = theme.accent_fg
 			row.paint_bg = true
 		} else {
-			row.fg = tui.Color{ r: 170, g: 170, b: 170 }
+			row.fg = theme.dim_fg
 		}
 		rows << row
 	}
@@ -557,8 +569,13 @@ pub fn (s &ListState) visible_range(height int) (int, int) {
 // around the selection is materialized (same styling as list_node).
 // Height <= 0 falls back to list_node.
 pub fn list_node_window(items []string, selected int, width int, height int) Node {
+	return list_node_window_t(items, selected, width, height, default_theme())
+}
+
+// list_node_window_t is list_node_window with an explicit theme.
+pub fn list_node_window_t(items []string, selected int, width int, height int, theme Theme) Node {
 	if height <= 0 {
-		return list_node(items, selected, width)
+		return list_node_t(items, selected, width, theme)
 	}
 	start, end := list_window_range(items.len, selected, height)
 	mut rows := []Node{}
@@ -570,10 +587,11 @@ pub fn list_node_window(items []string, selected int, width int, height int) Nod
 		mut row := text_node(prefix + items[i])
 		row.id = 'item:${i}'
 		if i == selected {
-			row.bg = tui.Color{ r: 63, g: 81, b: 181 }
+			row.bg = theme.accent
+			row.fg = theme.accent_fg
 			row.paint_bg = true
 		} else {
-			row.fg = tui.Color{ r: 170, g: 170, b: 170 }
+			row.fg = theme.dim_fg
 		}
 		rows << row
 	}

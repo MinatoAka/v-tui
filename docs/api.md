@@ -600,6 +600,35 @@ since the last check (or it was never watched), then records the version.
 invalidate_all makes the next watch for every name return true again
 (e.g. after a resize).
 
+## vtui/theme.v
+
+### `pub struct Theme`
+
+Theme groups the palette widgets use for their chrome (selection,
+dimmed text, accents, borders), so apps can restyle every widget
+from one place instead of hardcoding colors per call site.
+
+```v
+pub struct Theme {
+pub mut:
+fg        tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
+bg        tui.Color
+dim_fg    tui.Color = tui.Color{ r: 170, g: 170, b: 170 }
+accent    tui.Color = tui.Color{ r: 63, g: 81, b: 181 }
+accent_fg tui.Color = tui.Color{ r: 255, g: 255, b: 255 }
+border    tui.Color = tui.Color{ r: 120, g: 120, b: 120 }
+}
+```
+
+### `pub fn default_theme() Theme`
+
+default_theme returns the standard dark theme explicit (same values
+as the struct defaults).
+
+### `pub fn light_theme() Theme`
+
+light_theme returns a light-background variant of the palette.
+
 ## vtui/widgets.v
 
 ### `pub fn box(layout Layout, bg tui.Color, children []Node) Node`
@@ -737,6 +766,10 @@ tabs_node builds the tab strip row: the selected label is bold on
 indigo, others dim; each label node carries id 'tab:<index>'.
 The container is focusable with id 'tabs'.
 
+### `pub fn tabs_node_t(state &TabsState, theme Theme) Node`
+
+tabs_node_t is tabs_node with an explicit theme for selection colors.
+
 ### `pub struct ListState`
 
 ListState is the List widget's state: items and the selected index.
@@ -799,6 +832,10 @@ tree has no focusable nodes.
 list_node builds a column Node with one row per item; the selected row
 is marked with '> ' on an indigo background.
 
+### `pub fn list_node_t(items []string, selected int, width int, theme Theme) Node`
+
+list_node_t is list_node with an explicit theme for selection colors.
+
 ### `pub fn list_window_range(item_count int, selected int, height int) (int, int)`
 
 list_window_range returns the [start, end) item window of the given
@@ -814,6 +851,10 @@ visible_range returns the window of this list state for `height` rows.
 list_node_window builds a scrolling List: only the `height`-row window
 around the selection is materialized (same styling as list_node).
 Height <= 0 falls back to list_node.
+
+### `pub fn list_node_window_t(items []string, selected int, width int, height int, theme Theme) Node`
+
+list_node_window_t is list_node_window with an explicit theme.
 
 ### `pub struct InputState`
 

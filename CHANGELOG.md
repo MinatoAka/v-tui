@@ -8,6 +8,14 @@ the API is not stable and may change between versions.
 
 _(nothing yet)_
 
+## [0.15.3] - 2026-12-31
+
+- Centralized theming: `Theme` palette (`vtui/theme.v`) with
+  `default_theme()`/`light_theme()`, consumed via themed widget
+  variants (`list_node_t`, `list_node_window_t`, `tabs_node_t`)
+  instead of hardcoded indigo/gray constants. Plain variants keep
+  byte-identical default rendering.
+
 ## [0.15.2] - 2026-12-31
 
 - Content rendering: syntax-highlighted code blocks

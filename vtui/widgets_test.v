@@ -846,6 +846,43 @@ fn test_tabs_node_marks_selected() {
 	assert n.children[0].fg == tui.Color{ r: 170, g: 170, b: 170 }
 }
 
+fn test_theme_defaults_and_light_variant() {
+	d := default_theme()
+	assert d.fg == tui.Color{ r: 255, g: 255, b: 255 }
+	assert d.accent == tui.Color{ r: 63, g: 81, b: 181 }
+	assert d.dim_fg == tui.Color{ r: 170, g: 170, b: 170 }
+	l := light_theme()
+	assert l.bg == tui.Color{ r: 245, g: 245, b: 245 }
+	assert l.fg.r < l.accent_fg.r
+	assert l.border.r == 150
+}
+
+fn test_list_node_t_uses_theme_colors() {
+	theme := Theme{
+		accent:    tui.Color{ r: 200, g: 0, b: 0 }
+		accent_fg: tui.Color{ r: 255, g: 255, b: 200 }
+		dim_fg:    tui.Color{ r: 90, g: 90, b: 90 }
+	}
+	n := list_node_t(['a', 'b'], 1, 10, theme)
+	assert n.children[1].bg == theme.accent
+	assert n.children[1].fg == theme.accent_fg
+	assert n.children[0].fg == theme.dim_fg
+	w := list_node_window_t(['a', 'b', 'c'], 0, 10, 2, theme)
+	assert w.children[0].bg == theme.accent
+}
+
+fn test_tabs_node_t_uses_theme_colors() {
+	theme := Theme{
+		accent:    tui.Color{ r: 0, g: 180, b: 0 }
+		accent_fg: tui.Color{ r: 10, g: 10, b: 10 }
+		dim_fg:    tui.Color{ r: 80, g: 80, b: 80 }
+	}
+	n := tabs_node_t(TabsState{ labels: ['x', 'y'], selected: 0 }, theme)
+	assert n.children[0].bg == theme.accent
+	assert n.children[0].fg == theme.accent_fg
+	assert n.children[1].fg == theme.dim_fg
+}
+
 fn test_wrapped_text_empty_is_one_line() {
 	n := wrapped_text_node('', 5)
 	assert n.children.len == 1
