@@ -1,7 +1,7 @@
 Module {
 	name:        'v_tui'
 	description:  'Framework TUI deklaratif-reaktif untuk V, di atas term.ui.'
-	version:      '0.15.5'
+	version:      '0.15.6'
 	repo_url:     'https://github.com/MinatoAka/v-tui'
 	dependencies: []
 }

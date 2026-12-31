@@ -113,7 +113,7 @@ fn build_tree(st &DemoState) vtui.Node {
 		} else {
 			[
 				vtui.tabs_node_t(st.tabs, st.theme),
-				vtui.markdown_node('# About v-tui\n\n- **tabs** & spinner\n- `code_block_node` renders source', 34),
+				vtui.markdown_node('# About v-tui\n\n- **tabs** & spinner\n- `code_block_node` renders source\n- [docs](https://github.com/MinatoAka/v-tui)', 34),
 			]
 		}),
 	])
@@ -296,6 +296,7 @@ fn main() {
 		return vtui.watch(mut st.tracker, 'count', &st.count)
 	}
 	app.mouse_enabled = true
+	app.text_select = true
 	app.auto_focus = true
 	app.focus_ring = true
 	app.on_mouse = fn [mut st, app] (e &tui.Event) bool { return demo_mouse(mut st, app, e) }

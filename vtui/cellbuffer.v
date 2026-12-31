@@ -19,6 +19,9 @@ pub mut:
 	inverse   bool
 	strike    bool
 	cont      bool
+	// link is an OSC 8 hyperlink target ('' = none); draw_changes
+	// emits the hyperlink sequences around runs carrying one.
+	link string
 }
 
 // blank_cell returns the default blank cell (space, white fg, black bg).
@@ -327,6 +330,7 @@ pub:
 	underline bool
 	inverse   bool
 	strike    bool
+	link      string
 }
 
 // plan_runs groups changes into draw runs (pure; no terminal involved).
@@ -345,6 +349,7 @@ pub fn plan_runs(changes []Change) []DrawRun {
 			&& changes[j].cell.underline == first.cell.underline
 			&& changes[j].cell.inverse == first.cell.inverse
 			&& changes[j].cell.strike == first.cell.strike
+			&& changes[j].cell.link == first.cell.link
 			&& changes[j].x == first.x + (j - i) {
 			if !changes[j].cell.cont {
 				text += changes[j].cell.ch
@@ -364,6 +369,7 @@ pub fn plan_runs(changes []Change) []DrawRun {
 				underline: first.cell.underline
 				inverse:   first.cell.inverse
 				strike:    first.cell.strike
+				link:      first.cell.link
 			}
 		}
 		i = j
@@ -381,6 +387,7 @@ pub fn draw_changes(mut ctx &tui.Context, changes []Change) {
 	runs := plan_runs(changes)
 	mut have_style := false
 	mut cur := DrawRun{}
+	mut cur_link := ''
 	for run in runs {
 		attrs_off := (cur.bold && !run.bold) || (cur.dim && !run.dim)
 			|| (cur.italic && !run.italic) || (cur.underline && !run.underline)
@@ -435,7 +442,19 @@ pub fn draw_changes(mut ctx &tui.Context, changes []Change) {
 		}
 		cur = run
 		have_style = true
+		if run.link != cur_link {
+			if cur_link.len > 0 {
+				ctx.write('\x1b]8;;\x1b\\')
+			}
+			if run.link.len > 0 {
+				ctx.write('\x1b]8;;${run.link}\x1b\\')
+			}
+			cur_link = run.link
+		}
 		ctx.draw_text(run.x + 1, run.y + 1, run.text)
+	}
+	if cur_link.len > 0 {
+		ctx.write('\x1b]8;;\x1b\\')
 	}
 	if have_style {
 		ctx.reset()

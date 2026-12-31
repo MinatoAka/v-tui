@@ -899,6 +899,56 @@ fn test_paint_ring_direct() {
 	assert b.get_cell(1, 1).ch == ' '
 }
 
+fn test_selection_drag_and_text_extraction() {
+	mut s := SelectionState{}
+	down := tui.Event{ typ: .mouse_down, x: 1, y: 0, button: .left }
+	assert s.handle_mouse(&down)
+	assert s.has && s.selecting
+	drag := tui.Event{ typ: .mouse_drag, x: 3, y: 1, button: .left }
+	assert s.handle_mouse(&drag)
+	up := tui.Event{ typ: .mouse_up, x: 3, y: 1, button: .left }
+	assert s.handle_mouse(&up)
+	assert !s.selecting && s.has
+	x0, y0, x1, y1 := s.rect()
+	assert x0 == 1 && y0 == 0 && x1 == 4 && y1 == 2
+	mut b := new_cell_buffer(6, 3)
+	b.set_text(0, 0, 'hello', tui.Color{ r: 255, g: 255, b: 255 }, tui.Color{})
+	b.set_text(0, 1, 'world', tui.Color{ r: 255, g: 255, b: 255 }, tui.Color{})
+	assert s.text(b) == 'ell\norl'
+}
+
+fn test_selection_reverse_drag_normalizes() {
+	mut s := SelectionState{}
+	s.handle_mouse(&tui.Event{ typ: .mouse_down, x: 4, y: 2, button: .left })
+	s.handle_mouse(&tui.Event{ typ: .mouse_drag, x: 1, y: 0, button: .left })
+	x0, y0, x1, y1 := s.rect()
+	assert x0 == 1 && y0 == 0 && x1 == 5 && y1 == 3
+}
+
+fn test_selection_empty_text() {
+	s := SelectionState{}
+	mut b := new_cell_buffer(4, 2)
+	b.set_text(0, 0, 'hi', tui.Color{ r: 255, g: 255, b: 255 }, tui.Color{})
+	assert s.text(b) == ''
+}
+
+fn test_paint_span_sets_cell_link() {
+	mut root := span_node([
+		Span{ text: 'go ' },
+		Span{
+			text: 'docs'
+			link: 'https://example.com'
+		},
+	])
+	layout_root(mut root, 10, 2)
+	mut b := new_cell_buffer(10, 2)
+	paint_node(mut b, root, tui.Color{})
+	assert b.get_cell(0, 0).link == ''
+	assert b.get_cell(3, 0).ch == 'd' && b.get_cell(3, 0).link == 'https://example.com'
+	assert b.get_cell(6, 0).link == 'https://example.com'
+	assert b.get_cell(7, 0).link == ''
+}
+
 fn test_wrapped_text_empty_is_one_line() {
 	n := wrapped_text_node('', 5)
 	assert n.children.len == 1

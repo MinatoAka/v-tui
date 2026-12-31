@@ -1341,6 +1341,91 @@ pub fn textarea_cursor_screen_pos(root &Node, state &TextareaState) (int, int) {
 	return node.x + dx, node.y + row
 }
 
+// SelectionState tracks a mouse text selection over the rendered
+// buffer: anchor on mouse_down, extend on drag, keep on release.
+// Coordinates are 0-based buffer cells (App-normalized events).
+pub struct SelectionState {
+pub mut:
+	has       bool
+	selecting bool
+	start_x   int
+	start_y   int
+	end_x     int
+	end_y     int
+}
+
+// handle_mouse advances the selection for down/drag/up events.
+// Returns true when the selection changed.
+pub fn (mut s SelectionState) handle_mouse(e &tui.Event) bool {
+	match e.typ {
+		.mouse_down {
+			s.has = true
+			s.selecting = true
+			s.start_x = e.x
+			s.start_y = e.y
+			s.end_x = e.x
+			s.end_y = e.y
+			return true
+		}
+		.mouse_drag {
+			if !s.selecting {
+				return false
+			}
+			changed := e.x != s.end_x || e.y != s.end_y
+			s.end_x = e.x
+			s.end_y = e.y
+			return changed
+		}
+		.mouse_up {
+			if s.selecting {
+				s.selecting = false
+				return true
+			}
+			return false
+		}
+		else {
+			return false
+		}
+	}
+}
+
+// rect returns the normalized (x0, y0, x1, y1) bounds, end exclusive.
+pub fn (s &SelectionState) rect() (int, int, int, int) {
+	x0 := if s.start_x < s.end_x { s.start_x } else { s.end_x }
+	y0 := if s.start_y < s.end_y { s.start_y } else { s.end_y }
+	x1 := if s.start_x > s.end_x { s.start_x } else { s.end_x }
+	y1 := if s.start_y > s.end_y { s.start_y } else { s.end_y }
+	return x0, y0, x1 + 1, y1 + 1
+}
+
+// text extracts the selected graphemes from a painted buffer, lines
+// trimmed at the right and joined with '\n' (leading/trailing empty
+// lines dropped). Returns '' when nothing is selected.
+pub fn (s &SelectionState) text(b &CellBuffer) string {
+	if !s.has {
+		return ''
+	}
+	x0, y0, x1, y1 := s.rect()
+	mut lines := []string{}
+	for y in y0 .. y1 {
+		mut line := ''
+		for x in x0 .. x1 {
+			c := b.get_cell(x, y)
+			if !c.cont {
+				line += c.ch
+			}
+		}
+		lines << line.trim_right(' ')
+	}
+	for lines.len > 0 && lines.first() == '' {
+		lines.delete(0)
+	}
+	for lines.len > 0 && lines.last() == '' {
+		lines.delete(lines.len - 1)
+	}
+	return lines.join('\n')
+}
+
 // ScrollState is a ScrollBox's scroll position (content cells hidden
 // at the top/left). Offsets are clamped on every scroll operation.
 // dragging/drag_offset track an in-progress scrollbar thumb drag.
@@ -1664,6 +1749,15 @@ fn paint_clip(mut b CellBuffer, node &Node, inherited tui.Color, clip_x0 int, cl
 				node.italic || span.italic, node.underline || span.underline,
 				node.inverse || span.inverse, node.strike || span.strike,
 				cx0, cy0, cx1, cy1)
+			if span.link.len > 0 {
+				for k in 0 .. str_width(span.text) {
+					if node.x + dx + k >= cx0 && node.x + dx + k < cx1 && node.y >= cy0 && node.y < cy1 {
+						mut c := b.get_cell(node.x + dx + k, node.y)
+						c.link = span.link
+						b.set_cell(node.x + dx + k, node.y, c)
+					}
+				}
+			}
 			dx += str_width(span.text)
 		}
 	} else if node.text.len > 0 {

@@ -55,6 +55,9 @@ pub mut:
 	underline bool
 	inverse   bool
 	strike    bool
+	// link, when non-empty, makes this span a terminal hyperlink
+	// (OSC 8) emitted by the renderer around the span's cells.
+	link string
 }
 
 // Layout holds one node's layout properties.

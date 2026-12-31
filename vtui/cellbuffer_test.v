@@ -237,6 +237,18 @@ fn test_plan_runs_breaks_on_attribute_change() {
 	assert runs[2].italic && !runs[2].underline
 }
 
+fn test_plan_runs_breaks_on_link_change() {
+	prev := new_cell_buffer(6, 1)
+	mut next := prev.clone()
+	next.set_cell(0, 0, Cell{ ch: 'a', link: 'https://x.dev' })
+	next.set_cell(1, 0, Cell{ ch: 'b', link: 'https://x.dev' })
+	next.set_cell(2, 0, Cell{ ch: 'c' })
+	runs := plan_runs(diff_cells(prev, next))
+	assert runs.len == 2
+	assert runs[0].text == 'ab' && runs[0].link == 'https://x.dev'
+	assert runs[1].text == 'c' && runs[1].link == ''
+}
+
 fn test_text_node_wide_intrinsic_width() {
 	assert text_node('あa').intrinsic_width == 3
 	assert text_node('héllo').intrinsic_width == 5

@@ -105,6 +105,21 @@ fn test_markdown_wraps_by_columns() {
 	assert n.children[0].spans[0].text == 'hello'
 }
 
+fn test_markdown_link_span() {
+	n := markdown_node('see [docs](https://example.com) now', 0)
+	spans := n.children[0].spans
+	mut found := false
+	for s in spans {
+		if s.text == 'docs' {
+			found = true
+			assert s.link == 'https://example.com'
+			assert s.underline
+		}
+	}
+	assert found
+	assert spans[0].text == 'see '
+}
+
 fn test_markdown_empty_line_preserved() {
 	n := markdown_node('a\n\nb', 0)
 	assert n.children.len == 3

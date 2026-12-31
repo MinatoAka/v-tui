@@ -8,6 +8,17 @@ the API is not stable and may change between versions.
 
 _(nothing yet)_
 
+## [0.15.6] - 2026-12-31
+
+- Text selection: `SelectionState` (mouse down/drag/up tracking,
+  normalized rect, `text()` extraction from a painted buffer),
+  wired into App via opt-in `text_select` with inverse highlighting
+  of the selected cells during paint.
+- Hyperlinks: OSC 8 links end-to-end — `Cell.link`/`Span.link`,
+  run grouping by link, open/close sequences in `draw_changes`,
+  `[text](url)` parsing in Markdown. Fixed a wrap-regrouping bug
+  that dropped links when spans were re-split to lines.
+
 ## [0.15.5] - 2026-12-31
 
 - Animation clock: `App.on_tick(elapsed_ms, delta_ms)` runs every

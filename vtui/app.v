@@ -111,6 +111,12 @@ pub mut:
 	auto_focus bool
 	focus_ring bool
 	focus      FocusState
+	// text_select lets the App capture mouse text selections itself
+	// (events not consumed by on_mouse feed `selection`, and the
+	// selected cells are inverted during paint). Read the result via
+	// selection.text(buffer) or selection.rect().
+	text_select bool
+	selection   SelectionState
 	// on_tick, when set, runs every frame before the dirty check.
 	on_tick ?TickFn
 	// elapsed_ms is the cumulative milliseconds since the first frame.
@@ -221,7 +227,11 @@ fn (mut a App) dispatch_event(e &tui.Event) {
 				width:     e.width
 				height:    e.height
 			}
-			if a.call_on_mouse(&ev) {
+			mut handled := a.call_on_mouse(&ev)
+			if !handled && a.text_select {
+				handled = a.selection.handle_mouse(&ev)
+			}
+			if handled {
 				a.dirty = true
 			}
 		}
@@ -273,6 +283,16 @@ fn app_frame(x voidptr) {
 			if focused := a.focus.current(&a.last_root) {
 				ring_bg := if focused.paint_bg { focused.bg } else { tui.Color{} }
 				paint_ring(mut b, focused, ring_bg)
+			}
+		}
+		if a.text_select && a.selection.has {
+			sx0, sy0, sx1, sy1 := a.selection.rect()
+			for yy in sy0 .. sy1 {
+				for xx in sx0 .. sx1 {
+					mut c := b.get_cell(xx, yy)
+					c.inverse = true
+					b.set_cell(xx, yy, c)
+				}
 			}
 		}
 		draw_changes(mut a.tui_ctx, diff_cells(a.prev, b))

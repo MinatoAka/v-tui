@@ -106,6 +106,12 @@ last_root Node
 auto_focus bool
 focus_ring bool
 focus      FocusState
+// text_select lets the App capture mouse text selections itself
+// (events not consumed by on_mouse feed `selection`, and the
+// selected cells are inverted during paint). Read the result via
+// selection.text(buffer) or selection.rect().
+text_select bool
+selection   SelectionState
 // on_tick, when set, runs every frame before the dirty check.
 on_tick ?TickFn
 // elapsed_ms is the cumulative milliseconds since the first frame.
@@ -162,6 +168,9 @@ underline bool
 inverse   bool
 strike    bool
 cont      bool
+// link is an OSC 8 hyperlink target ('' = none); draw_changes
+// emits the hyperlink sequences around runs carrying one.
+link string
 }
 ```
 
@@ -281,6 +290,7 @@ italic    bool
 underline bool
 inverse   bool
 strike    bool
+link      string
 }
 ```
 
@@ -390,6 +400,9 @@ italic    bool
 underline bool
 inverse   bool
 strike    bool
+// link, when non-empty, makes this span a terminal hyperlink
+// (OSC 8) emitted by the renderer around the span's cells.
+link string
 }
 ```
 
@@ -990,6 +1003,39 @@ explicit width/height; lines longer than width paint past the edge
 textarea_cursor_screen_pos returns the absolute buffer position of
 the textarea's real cursor for a laid-out tree (see
 input_cursor_screen_pos); (0, 0) when no textarea node exists.
+
+### `pub struct SelectionState`
+
+SelectionState tracks a mouse text selection over the rendered
+buffer: anchor on mouse_down, extend on drag, keep on release.
+Coordinates are 0-based buffer cells (App-normalized events).
+
+```v
+pub struct SelectionState {
+pub mut:
+has       bool
+selecting bool
+start_x   int
+start_y   int
+end_x     int
+end_y     int
+}
+```
+
+### `pub fn (mut s SelectionState) handle_mouse(e &tui.Event) bool`
+
+handle_mouse advances the selection for down/drag/up events.
+Returns true when the selection changed.
+
+### `pub fn (s &SelectionState) rect() (int, int, int, int)`
+
+rect returns the normalized (x0, y0, x1, y1) bounds, end exclusive.
+
+### `pub fn (s &SelectionState) text(b &CellBuffer) string`
+
+text extracts the selected graphemes from a painted buffer, lines
+trimmed at the right and joined with '\n' (leading/trailing empty
+lines dropped). Returns '' when nothing is selected.
 
 ### `pub struct ScrollState`
 

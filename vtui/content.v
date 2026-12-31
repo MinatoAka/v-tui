@@ -3,8 +3,8 @@ module vtui
 import term.ui as tui
 
 // push_span appends text to spans, merging into the last span when the
-// style matches exactly (fg/has_fg/bold/dim/italic/underline/inverse/strike).
-fn push_span(mut spans []Span, text string, fg tui.Color, has_fg bool, bold bool, dim bool, italic bool, underline bool, inverse bool, strike bool) {
+// style matches exactly (fg/has_fg/attrs/link).
+fn push_span(mut spans []Span, text string, fg tui.Color, has_fg bool, bold bool, dim bool, italic bool, underline bool, inverse bool, strike bool, link string) {
 	if text.len == 0 {
 		return
 	}
@@ -12,7 +12,7 @@ fn push_span(mut spans []Span, text string, fg tui.Color, has_fg bool, bold bool
 		last := spans.last()
 		if last.fg == fg && last.has_fg == has_fg && last.bold == bold && last.dim == dim
 			&& last.italic == italic && last.underline == underline && last.inverse == inverse
-			&& last.strike == strike {
+			&& last.strike == strike && last.link == link {
 			spans.last().text += text
 			return
 		}
@@ -29,11 +29,12 @@ fn push_span(mut spans []Span, text string, fg tui.Color, has_fg bool, bold bool
 		underline: underline
 		inverse:   inverse
 		strike:    strike
+		link:      link
 	}
 }
 
 fn push_plain(mut spans []Span, text string) {
-	push_span(mut spans, text, tui.Color{}, false, false, false, false, false, false, false)
+	push_span(mut spans, text, tui.Color{}, false, false, false, false, false, false, false, '')
 }
 
 fn is_code_keyword(s string) bool {
@@ -69,7 +70,7 @@ fn tokenize_code_line(line string) []Span {
 		r := runes[i]
 		if r == `/` && i + 1 < runes.len && runes[i + 1] == `/` {
 			push_span(mut spans, runes[i..].string(), tui.Color{ r: 140, g: 140, b: 140 },
-				true, false, true, true, false, false, false)
+				true, false, true, true, false, false, false, '')
 			break
 		}
 		if r == `'` || r == `"` {
@@ -90,7 +91,7 @@ fn tokenize_code_line(line string) []Span {
 				j = runes.len
 			}
 			push_span(mut spans, runes[i..j].string(), tui.Color{ r: 120, g: 220, b: 120 },
-				true, false, false, false, false, false, false)
+				true, false, false, false, false, false, false, '')
 			i = j
 			continue
 		}
@@ -102,10 +103,10 @@ fn tokenize_code_line(line string) []Span {
 			ident := runes[i..j].string()
 			if is_code_keyword(ident) {
 				push_span(mut spans, ident, tui.Color{ r: 100, g: 180, b: 255 },
-					true, true, false, false, false, false, false)
+					true, true, false, false, false, false, false, '')
 			} else if ident.len > 0 && ident[0] >= `A` && ident[0] <= `Z` {
 				push_span(mut spans, ident, tui.Color{ r: 255, g: 200, b: 100 },
-					true, false, false, false, false, false, false)
+					true, false, false, false, false, false, false, '')
 			} else {
 				push_plain(mut spans, ident)
 			}
@@ -118,7 +119,7 @@ fn tokenize_code_line(line string) []Span {
 				j++
 			}
 			push_span(mut spans, runes[i..j].string(), tui.Color{ r: 255, g: 170, b: 80 },
-				true, false, false, false, false, false, false)
+				true, false, false, false, false, false, false, '')
 			i = j
 			continue
 		}
@@ -174,10 +175,10 @@ fn md_inline_spans(line string) []Span {
 			if buf.len > 0 {
 				if code {
 					push_span(mut spans, buf.string(), tui.Color{ r: 120, g: 220, b: 120 },
-						true, false, false, false, false, false, false)
+						true, false, false, false, false, false, false, '')
 				} else {
 					push_span(mut spans, buf.string(), tui.Color{}, false,
-						bold, false, italic, false, false, false)
+						bold, false, italic, false, false, false, '')
 				}
 				buf = []rune{}
 			}
@@ -185,10 +186,41 @@ fn md_inline_spans(line string) []Span {
 			i++
 			continue
 		}
+		if !code && r == `[` {
+			// [text](url) hyperlink; malformed forms stay literal.
+			mut j := i + 1
+			for j < runes.len && runes[j] != `]` {
+				j++
+			}
+			is_link := j + 1 < runes.len && runes[j] == `]` && runes[j + 1] == `(`
+			mut k := j + 2
+			if is_link {
+				for k < runes.len && runes[k] != `)` {
+					k++
+				}
+			}
+			if is_link && k < runes.len {
+				if buf.len > 0 {
+					push_span(mut spans, buf.string(), tui.Color{}, false,
+						bold, false, italic, false, false, false, '')
+					buf = []rune{}
+				}
+				spans << Span{
+					text:      runes[i + 1..j].string()
+					link:      runes[j + 2..k].string()
+					underline: true
+				}
+				i = k + 1
+				continue
+			}
+			buf << r
+			i++
+			continue
+		}
 		if !code && r == `*` {
 			if buf.len > 0 {
 				push_span(mut spans, buf.string(), tui.Color{}, false,
-					bold, false, italic, false, false, false)
+					bold, false, italic, false, false, false, '')
 				buf = []rune{}
 			}
 			if i + 1 < runes.len && runes[i + 1] == `*` {
@@ -206,10 +238,10 @@ fn md_inline_spans(line string) []Span {
 	if buf.len > 0 {
 		if code {
 			push_span(mut spans, buf.string(), tui.Color{ r: 120, g: 220, b: 120 },
-				true, false, false, false, false, false, false)
+				true, false, false, false, false, false, false, '')
 		} else {
 			push_span(mut spans, buf.string(), tui.Color{}, false,
-				bold, false, italic, false, false, false)
+				bold, false, italic, false, false, false, '')
 		}
 	}
 	return spans
@@ -251,7 +283,7 @@ fn wrap_span_lines(spans []Span, width int) []Node {
 		for k in start .. end {
 			st := styles[k]
 			push_span(mut line_spans, cells[k], st.fg, st.has_fg, st.bold, st.dim,
-				st.italic, st.underline, st.inverse, st.strike)
+				st.italic, st.underline, st.inverse, st.strike, st.link)
 			// carry bg through push_span's fixed empty bg via direct set
 			line_spans.last().bg = st.bg
 			line_spans.last().has_bg = st.has_bg
