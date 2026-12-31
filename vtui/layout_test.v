@@ -586,6 +586,21 @@ fn test_min_content_size_direct() {
 	assert w == 4 && h == 1
 }
 
+fn test_focusable_nodes_preorder() {
+	mut a := text_node('a')
+	a.focusable = true
+	a.id = 'a'
+	mut b := text_node('b')
+	b.focusable = true
+	b.id = 'b'
+	inner := container_node(Layout{ direction: .column }, [b])
+	mut root := container_node(Layout{ direction: .column }, [a, inner])
+	nodes := focusable_nodes(&root)
+	assert nodes.len == 2
+	assert nodes[0].id == 'a'
+	assert nodes[1].id == 'b'
+}
+
 fn test_natural_size_ignores_wrap() {
 	root := container_node(Layout{
 		direction: .row

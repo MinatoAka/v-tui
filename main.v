@@ -9,12 +9,13 @@ import vtui
 
 struct DemoState {
 mut:
-	input    vtui.InputState
-	list     vtui.ListState
-	progress f64 = 0.5
-	focus    int // 0=input, 1=list, 2=counter
-	count    vtui.Signal[int]
-	tracker  vtui.Tracker
+	input     vtui.InputState
+	list      vtui.ListState
+	progress  f64 = 0.5
+	focus     int // 0=input, 1=list, 2=counter (synced from FocusState)
+	focus_mgr vtui.FocusState
+	count     vtui.Signal[int]
+	tracker   vtui.Tracker
 }
 
 const indigo = tui.Color{ r: 63, g: 81, b: 181 }
@@ -92,6 +93,8 @@ fn build_tree(st &DemoState) vtui.Node {
 	left.children[0].ring = st.focus == 0
 	left.children[1].ring = st.focus == 1
 	right.children[1].ring = st.focus == 2
+	right.children[1].focusable = true
+	right.children[1].id = 'counter'
 	body := vtui.container_node(vtui.Layout{
 		direction: .row
 		grow:      1
@@ -119,11 +122,25 @@ fn build_tree(st &DemoState) vtui.Node {
 	}, dark, [header, body, footer])
 }
 
-fn demo_key(mut st &DemoState, e &tui.Event) bool {
+fn demo_key(mut st &DemoState, app &vtui.App, e &tui.Event) bool {
 	if e.code == .escape {
 		return false
 	}
 	if e.code == .tab {
+		mut node_opt := if e.modifiers.has(.shift) {
+			st.focus_mgr.prev(&app.last_root)
+		} else {
+			st.focus_mgr.next(&app.last_root)
+		}
+		if node := node_opt {
+			match node.id {
+				'input' { st.focus = 0 }
+				'list' { st.focus = 1 }
+				'counter' { st.focus = 2 }
+				else {}
+			}
+			return true
+		}
 		st.focus = (st.focus + 1) % 3
 		return true
 	}
@@ -237,7 +254,7 @@ fn main() {
 		])
 	}
 	mut app := vtui.new_app(fn [st] () vtui.Node { return build_tree(st) })
-	app.on_key = fn [mut st] (e &tui.Event) bool { return demo_key(mut st, e) }
+	app.on_key = fn [mut st, app] (e &tui.Event) bool { return demo_key(mut st, app, e) }
 	app.dirty_check = fn [st] () bool { return vtui.watch(mut st.tracker, 'count', &st.count) }
 	app.mouse_enabled = true
 	app.on_mouse = fn [mut st, app] (e &tui.Event) bool { return demo_mouse(mut st, app, e) }

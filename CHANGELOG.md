@@ -6,7 +6,11 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
-_(nothing yet)_
+- Widget interaction: library tab order — `Node.focusable`,
+  `focusable_nodes` (pre-order), and `FocusState`
+  (`current`/`next`/`prev`, wrapping, clamped on tree rebuilds).
+  Input and List nodes are focusable by default (`input`/`list` ids);
+  the demo's Tab/Shift-Tab now runs through the manager.
 
 ## [0.13.0] - 2026-12-31
 

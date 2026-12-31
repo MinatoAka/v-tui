@@ -107,6 +107,9 @@ pub mut:
 	paint_bg         bool
 	// ring draws a focus border around the node's rect when painted.
 	ring bool
+	// focusable marks the node as a tab stop for FocusState cycling
+	// (see focusable_nodes). `id` is the stable name apps key on.
+	focusable bool
 }
 
 // leaf_node creates a leaf node with intrinsic size width×height.
@@ -338,6 +341,21 @@ pub fn min_content_size(node &Node) (int, int) {
 // layout_root lays out the tree with the root at rect (0, 0, width, height).
 pub fn layout_root(mut root Node, width int, height int) {
 	layout_node(mut root, 0, 0, width, height)
+}
+
+// focusable_nodes collects focusable nodes in pre-order (the tab
+// order a FocusState cycles through).
+pub fn focusable_nodes(root &Node) []&Node {
+	mut out := []&Node{}
+	if root.focusable {
+		out << root
+	}
+	for i in 0 .. root.children.len {
+		for n in focusable_nodes(&root.children[i]) {
+			out << n
+		}
+	}
+	return out
 }
 
 // hit_test returns the deepest node containing point (x, y) in absolute

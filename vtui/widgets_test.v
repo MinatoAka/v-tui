@@ -280,6 +280,60 @@ fn test_input_node_width_wide_graphemes_cursor_visible() {
 	assert n.text == 'お_'
 }
 
+fn test_input_and_list_nodes_are_focusable() {
+	assert input_node(InputState{}).focusable
+	assert input_node(InputState{}).id == 'input'
+	assert input_node_width(InputState{ text: 'abcdefghijklmnopqrst', cursor: 20 }, 5).focusable
+	ln := list_node(['a'], 0, 10)
+	assert ln.focusable && ln.id == 'list'
+	lw := list_node_window(['a'], 0, 10, 3)
+	assert lw.focusable && lw.id == 'list'
+}
+
+fn test_focus_state_cycles_and_wraps() {
+	mut root := container_node(Layout{ direction: .column }, [
+		input_node(InputState{}),
+		list_node(['x'], 0, 10),
+	])
+	layout_root(mut root, 20, 10)
+	mut f := FocusState{}
+	cur := f.current(&root) or { panic('expected focus') }
+	assert cur.id == 'input'
+	nxt := f.next(&root) or { panic('expected focus') }
+	assert nxt.id == 'list'
+	// wraps back to the first
+	nxt2 := f.next(&root) or { panic('expected focus') }
+	assert nxt2.id == 'input'
+	// prev wraps to the last
+	prv := f.prev(&root) or { panic('expected focus') }
+	assert prv.id == 'list'
+}
+
+fn test_focus_state_no_focusables() {
+	root := container_node(Layout{ direction: .column }, [text_node('x')])
+	mut f := FocusState{}
+	if _ := f.current(&root) {
+		assert false
+	}
+	if _ := f.next(&root) {
+		assert false
+	}
+	if _ := f.prev(&root) {
+		assert false
+	}
+}
+
+fn test_focus_state_clamps_shrunk_tree() {
+	mut root := container_node(Layout{ direction: .column }, [
+		input_node(InputState{}),
+		list_node(['x'], 0, 10),
+	])
+	mut f := FocusState{ index: 9 }
+	cur := f.current(&root) or { panic('expected focus') }
+	assert cur.id == 'list'
+	assert f.index == 1
+}
+
 fn test_wrapped_text_empty_is_one_line() {
 	n := wrapped_text_node('', 5)
 	assert n.children.len == 1

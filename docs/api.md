@@ -370,6 +370,9 @@ bg               tui.Color
 paint_bg         bool
 // ring draws a focus border around the node's rect when painted.
 ring bool
+// focusable marks the node as a tab stop for FocusState cycling
+// (see focusable_nodes). `id` is the stable name apps key on.
+focusable bool
 }
 
 // leaf_node creates a leaf node with intrinsic size width×height.
@@ -421,6 +424,11 @@ clamps apply last.
 ### `pub fn layout_root(mut root Node, width int, height int)`
 
 layout_root lays out the tree with the root at rect (0, 0, width, height).
+
+### `pub fn focusable_nodes(root &Node) []&Node`
+
+focusable_nodes collects focusable nodes in pre-order (the tab
+order a FocusState cycles through).
 
 ### `pub fn hit_test(node &Node, x int, y int) ?&Node`
 
@@ -528,6 +536,35 @@ new_list_state creates a ListState from items; selected starts at 0.
 
 handle_key moves the selection with Up/k and Down/j (clamped, no wrap).
 It returns true when the selection changed.
+
+### `pub struct FocusState`
+
+FocusState tracks the focused node as an index into the focusable
+nodes of the current tree (focusable_nodes order). It tolerates
+trees rebuilt every frame: the index is clamped into range on each
+access, and cycling wraps around.
+
+```v
+pub struct FocusState {
+pub mut:
+index int
+}
+```
+
+### `pub fn (mut f FocusState) current(root &Node) ?&Node`
+
+current returns the currently focused node, or none when the tree
+has no focusable nodes.
+
+### `pub fn (mut f FocusState) next(root &Node) ?&Node`
+
+next advances focus to the following focusable node (wrapping) and
+returns it, or none when there are no focusable nodes.
+
+### `pub fn (mut f FocusState) prev(root &Node) ?&Node`
+
+prev moves focus to the preceding focusable node (wrapping) and
+returns it, or none when there are no focusable nodes.
 
 ### `pub fn list_node(items []string, selected int, width int) Node`
 

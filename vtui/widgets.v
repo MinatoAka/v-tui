@@ -81,6 +81,53 @@ pub fn (mut s ListState) handle_key(code tui.KeyCode) bool {
 	return changed
 }
 
+// FocusState tracks the focused node as an index into the focusable
+// nodes of the current tree (focusable_nodes order). It tolerates
+// trees rebuilt every frame: the index is clamped into range on each
+// access, and cycling wraps around.
+pub struct FocusState {
+pub mut:
+	index int
+}
+
+// current returns the currently focused node, or none when the tree
+// has no focusable nodes.
+pub fn (mut f FocusState) current(root &Node) ?&Node {
+	nodes := focusable_nodes(root)
+	if nodes.len == 0 {
+		return none
+	}
+	if f.index < 0 {
+		f.index = 0
+	}
+	if f.index >= nodes.len {
+		f.index = nodes.len - 1
+	}
+	return nodes[f.index]
+}
+
+// next advances focus to the following focusable node (wrapping) and
+// returns it, or none when there are no focusable nodes.
+pub fn (mut f FocusState) next(root &Node) ?&Node {
+	nodes := focusable_nodes(root)
+	if nodes.len == 0 {
+		return none
+	}
+	f.index = (f.index + 1) % nodes.len
+	return nodes[f.index]
+}
+
+// prev moves focus to the preceding focusable node (wrapping) and
+// returns it, or none when there are no focusable nodes.
+pub fn (mut f FocusState) prev(root &Node) ?&Node {
+	nodes := focusable_nodes(root)
+	if nodes.len == 0 {
+		return none
+	}
+	f.index = (f.index - 1 + nodes.len) % nodes.len
+	return nodes[f.index]
+}
+
 // list_node builds a column Node with one row per item; the selected row
 // is marked with '> ' on an indigo background.
 pub fn list_node(items []string, selected int, width int) Node {
@@ -100,10 +147,13 @@ pub fn list_node(items []string, selected int, width int) Node {
 		}
 		rows << row
 	}
-	return container_node(Layout{
+	mut n := container_node(Layout{
 		direction: .column
 		width:     width
 	}, rows)
+	n.focusable = true
+	n.id = 'list'
+	return n
 }
 
 // list_window_range returns the [start, end) item window of the given
@@ -156,10 +206,13 @@ pub fn list_node_window(items []string, selected int, width int, height int) Nod
 		}
 		rows << row
 	}
-	return container_node(Layout{
+	mut n := container_node(Layout{
 		direction: .column
 		width:     width
 	}, rows)
+	n.focusable = true
+	n.id = 'list'
+	return n
 }
 
 fn str_width(s string) int {
@@ -315,7 +368,10 @@ fn display_clusters(state &InputState) ([]string, int) {
 // cursor '_' inserted at the cursor's grapheme position.
 pub fn input_node(state &InputState) Node {
 	display, _ := display_clusters(state)
-	return text_node(join_clusters(display))
+	mut n := text_node(join_clusters(display))
+	n.focusable = true
+	n.id = 'input'
+	return n
 }
 
 // input_node_width builds an Input node constrained to a `width`-column
@@ -331,7 +387,10 @@ pub fn input_node_width(state &InputState, width int) Node {
 		total_w += grapheme_width(g)
 	}
 	if total_w <= width {
-		return text_node(join_clusters(display))
+		mut n := text_node(join_clusters(display))
+		n.focusable = true
+		n.id = 'input'
+		return n
 	}
 	// Expand a column window around the cursor cluster (index `cursor`
 	// in display, always the '_' marker): fill left first, then right.
@@ -348,7 +407,10 @@ pub fn input_node_width(state &InputState, width int) Node {
 		acc += grapheme_width(display[hi])
 		hi++
 	}
-	return text_node(join_clusters(display[lo..hi]))
+	mut wn := text_node(join_clusters(display[lo..hi]))
+	wn.focusable = true
+	wn.id = 'input'
+	return wn
 }
 
 // wrapped_text_node builds a column of text lines wrapped to `width`
