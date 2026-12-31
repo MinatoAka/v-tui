@@ -6,6 +6,14 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+_(nothing yet)_
+
+## [0.15.0] - 2026-12-31
+
+- ScrollBox: clipped scrolling viewport (`scrollbox_node` +
+  `ScrollState` wheel/clamp handling + proportional scrollbar);
+  `paint_node` gained subtree clipping (`Node.clip`,
+  `set_text_clipped`).
 - Focus & keyboard deepening: `FocusState.handle_key` (Tab/Shift-Tab
   cycling in the library), `App.on_key_up` for key-release events
   (kitty terminals), and modifier word operations
