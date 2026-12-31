@@ -6,6 +6,10 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+_(nothing yet)_
+
+## [0.14.0] - 2026-12-31
+
 - Renderer completion: full text attributes (`bold`/`dim`/`italic`/
   `underline`/`inverse`/`strike` on `Cell` and as `Node` paint
   payload, emitted as minimal SGR transitions in `draw_changes`),
