@@ -640,6 +640,56 @@ fn test_textarea_word_operations() {
 	assert s.text == '\nbaz qux' && s.cursor_col == 0
 }
 
+fn test_scroll_drag_thumb_to_bottom() {
+	// box at (10,5), viewport 4 high, content 10 high, track at x=13
+	mut s := ScrollState{}
+	grab := tui.Event{ typ: .mouse_down, x: 13, y: 5, button: .left }
+	assert s.handle_mouse(&grab, 10, 5, 0, 10, 4, 4)
+	assert s.dragging
+	drag := tui.Event{ typ: .mouse_drag, x: 13, y: 9, button: .left }
+	assert s.handle_mouse(&drag, 10, 5, 0, 10, 4, 4)
+	// rel row 3, thumb_len 1 -> offset = 3 * 6 / 3 = 6 (max)
+	assert s.offset_y == 6
+	up := tui.Event{ typ: .mouse_up, x: 13, y: 9, button: .left }
+	assert s.handle_mouse(&up, 10, 5, 0, 10, 4, 4)
+	assert !s.dragging
+}
+
+fn test_scroll_track_click_pages() {
+	mut s := ScrollState{ offset_y: 3 }
+	// thumb at offset 3: geometry(10,4,3) -> start = 3*3/6 = 1, len 1
+	click_below := tui.Event{ typ: .mouse_down, x: 13, y: 8, button: .left }
+	assert s.handle_mouse(&click_below, 10, 5, 0, 10, 4, 4)
+	assert s.offset_y == 6
+	click_above := tui.Event{ typ: .mouse_down, x: 13, y: 5, button: .left }
+	assert s.handle_mouse(&click_above, 10, 5, 0, 10, 4, 4)
+	assert s.offset_y == 2
+}
+
+fn test_scroll_drag_without_grab_does_nothing() {
+	mut s := ScrollState{}
+	drag := tui.Event{ typ: .mouse_drag, x: 13, y: 8, button: .left }
+	assert !s.handle_mouse(&drag, 10, 5, 0, 10, 4, 4)
+	assert s.offset_y == 0 && !s.dragging
+}
+
+fn test_scrollbox_paint_shows_thumb_at_bottom() {
+	st := ScrollState{ offset_y: 6 }
+	mut rows := []Node{}
+	for i in 0 .. 10 {
+		rows << text_node('line${i}')
+	}
+	mut root := scrollbox_node(rows, 8, 4, st, 8, 10)
+	layout_root(mut root, 8, 4)
+	mut b := new_cell_buffer(8, 4)
+	paint_node(mut b, root, tui.Color{})
+	// content scrolled to max: last visible row is line9 at row 3
+	assert b.get_cell(0, 3).ch == 'l'
+	// scrollbar thumb (len 1) sits at the bottom track cell
+	assert b.get_cell(7, 3).ch == '█'
+	assert b.get_cell(7, 0).ch == '│'
+}
+
 fn test_wrapped_text_empty_is_one_line() {
 	n := wrapped_text_node('', 5)
 	assert n.children.len == 1

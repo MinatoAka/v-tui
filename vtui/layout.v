@@ -412,6 +412,33 @@ pub fn find_by_id(root &Node, id string) ?&Node {
 	return none
 }
 
+fn hit_id_rec(node &Node, x int, y int) (string, bool) {
+	if x < node.x || x >= node.x + node.w || y < node.y || y >= node.y + node.h {
+		return '', false
+	}
+	mut best := node.id
+	mut i := node.children.len - 1
+	for i >= 0 {
+		child_id, found := hit_id_rec(&node.children[i], x, y)
+		if found {
+			if child_id.len > 0 {
+				best = child_id
+			}
+			return best, true
+		}
+		i--
+	}
+	return best, true
+}
+
+// hit_id returns the id of the deepest hit node that has one,
+// searching upward through its ancestors; '' when nothing with an
+// id is hit (or the point is outside the tree).
+pub fn hit_id(root &Node, x int, y int) string {
+	id, _ := hit_id_rec(root, x, y)
+	return id
+}
+
 // hit_test returns the deepest node containing point (x, y) in absolute
 // buffer coordinates, or none when the point is outside `node`.
 // Later children win over earlier ones (they paint on top).

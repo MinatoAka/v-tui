@@ -215,12 +215,13 @@ fn demo_key(mut st &DemoState, mut app &vtui.App, e &tui.Event) bool {
 // selects it (rows carry ids 'item:<index>', hit-tested against the
 // App's last laid-out tree). Coordinates arrive normalized to 0-based.
 fn demo_mouse(mut st &DemoState, app &vtui.App, e &tui.Event) bool {
+	hid := vtui.hit_id(&app.last_root, e.x, e.y)
+	if hid == 'scrollbox' || hid == 'scrollbar' {
+		box_node := vtui.find_by_id(&app.last_root, 'scrollbox') or { return false }
+		return st.scroll.handle_mouse(e, box_node.x, box_node.y, 36, 10, box_node.w,
+			box_node.h)
+	}
 	if e.typ == .mouse_scroll {
-		if hit := vtui.hit_test(&app.last_root, e.x, e.y) {
-			if hit.id == 'scrollbox' {
-				return st.scroll.handle_wheel(e, 36, 10, 36, 4)
-			}
-		}
 		if e.direction == .down {
 			st.list.handle_key(.down)
 			return true

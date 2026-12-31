@@ -616,6 +616,27 @@ fn test_find_by_id_preorder_and_missing() {
 	assert none_found
 }
 
+fn test_hit_id_finds_ancestor_id() {
+	mut inner := text_node('deep')
+	inner.id = ''
+	mut mid := container_node(Layout{ direction: .column }, [inner])
+	mid.id = 'scrollbox'
+	mut root := container_node(Layout{ direction: .column }, [mid])
+	layout_root(mut root, 10, 5)
+	// deepest node has no id -> ancestor 'scrollbox' wins
+	assert hit_id(&root, 0, 0) == 'scrollbox'
+	// outside the tree -> ''
+	assert hit_id(&root, 20, 20) == ''
+	// deepest node's own id wins over ancestors
+	mut inner2 := text_node('x')
+	inner2.id = 'scrollbar'
+	mut mid2 := container_node(Layout{ direction: .column }, [inner2])
+	mid2.id = 'scrollbox'
+	mut root2 := container_node(Layout{ direction: .column }, [mid2])
+	layout_root(mut root2, 10, 5)
+	assert hit_id(&root2, 0, 0) == 'scrollbar'
+}
+
 fn test_natural_size_ignores_wrap() {
 	root := container_node(Layout{
 		direction: .row

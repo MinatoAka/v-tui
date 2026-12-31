@@ -6,6 +6,11 @@ the API is not stable and may change between versions.
 
 ## [Unreleased]
 
+- ScrollBox: clipped scrolling viewport (`scrollbox_node` +
+  `ScrollState` with wheel and scrollbar-thumb drag handling via
+  `handle_mouse`, proportional `scrollbar_geometry`), backed by
+  renderer subtree clipping (`Node.clip`, `set_text_clipped`) and
+  `hit_id` ancestor-aware picking.
 - Docs: platform policy is now explicit — Linux/Termux is the
   supported target; Windows is best-effort (CI compile + native unit
   tests, runtime untested) and macOS is untested. No code changes:

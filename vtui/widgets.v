@@ -968,10 +968,13 @@ pub fn textarea_cursor_screen_pos(root &Node, state &TextareaState) (int, int) {
 
 // ScrollState is a ScrollBox's scroll position (content cells hidden
 // at the top/left). Offsets are clamped on every scroll operation.
+// dragging/drag_offset track an in-progress scrollbar thumb drag.
 pub struct ScrollState {
 pub mut:
-	offset_x int
-	offset_y int
+	offset_x    int
+	offset_y    int
+	dragging    bool
+	drag_offset int
 }
 
 // scroll_by moves the offsets by (dx, dy) clamped to
@@ -1011,6 +1014,56 @@ pub fn (mut s ScrollState) handle_wheel(e &tui.Event, content_w int, content_h i
 	}
 }
 
+// handle_mouse applies a mouse event over a scrollbox whose rect
+// starts at (box_x, box_y) with viewport view_w×view_h over content of
+// content_w×content_h: wheel scrolls (handle_wheel), pressing the
+// scrollbar thumb grabs it, dragging moves the offset (inverting
+// scrollbar_geometry), pressing the track outside the thumb pages
+// toward the press, and releasing ends the drag. Returns true when
+// the position changed (or a drag was grabbed/released).
+pub fn (mut s ScrollState) handle_mouse(e &tui.Event, box_x int, box_y int, content_w int, content_h int, view_w int, view_h int) bool {
+	if e.typ == .mouse_scroll {
+		return s.handle_wheel(e, content_w, content_h, view_w, view_h)
+	}
+	track_x := box_x + view_w - 1
+	on_track := e.x == track_x && e.y >= box_y && e.y < box_y + view_h
+	thumb_start, thumb_len := scrollbar_geometry(content_h, view_h, s.offset_y)
+	max_off := content_h - view_h
+	if e.typ == .mouse_down && on_track {
+		rel := e.y - box_y
+		if rel >= thumb_start && rel < thumb_start + thumb_len {
+			s.dragging = true
+			s.drag_offset = rel - thumb_start
+			return true
+		}
+		if rel < thumb_start {
+			return s.scroll_by(0, -view_h, content_w, content_h, view_w, view_h)
+		}
+		return s.scroll_by(0, view_h, content_w, content_h, view_w, view_h)
+	}
+	if e.typ == .mouse_drag && s.dragging {
+		if max_off <= 0 || view_h - thumb_len <= 0 {
+			return false
+		}
+		mut want_start := e.y - box_y - s.drag_offset
+		if want_start < 0 {
+			want_start = 0
+		}
+		if want_start > view_h - thumb_len {
+			want_start = view_h - thumb_len
+		}
+		new_off := want_start * max_off / (view_h - thumb_len)
+		changed := new_off != s.offset_y
+		s.offset_y = new_off
+		return changed
+	}
+	if e.typ == .mouse_up && s.dragging {
+		s.dragging = false
+		return true
+	}
+	return false
+}
+
 // scrollbar_geometry returns (thumb_start, thumb_len) in track cells
 // for a viewport of view_h cells over content_h cells of content at
 // scroll offset offset_y. Content that fits shows a full-track thumb.
@@ -1047,7 +1100,9 @@ pub fn scrollbox_node(children []Node, width int, height int, state &ScrollState
 	mut bar_rows := []Node{}
 	for r in 0 .. height {
 		ch := if r >= thumb_start && r < thumb_start + thumb_len { '█' } else { '│' }
-		bar_rows << text_node(ch)
+		mut row := text_node(ch)
+		row.id = 'scrollbar'
+		bar_rows << row
 	}
 	mut bar := container_node(Layout{ direction: .column }, bar_rows)
 	bar.layout.absolute = true

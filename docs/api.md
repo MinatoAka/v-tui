@@ -507,6 +507,12 @@ order a FocusState cycles through).
 find_by_id returns the first node (pre-order) with the given id,
 or none when no node carries it.
 
+### `pub fn hit_id(root &Node, x int, y int) string`
+
+hit_id returns the id of the deepest hit node that has one,
+searching upward through its ancestors; '' when nothing with an
+id is hit (or the point is outside the tree).
+
 ### `pub fn hit_test(node &Node, x int, y int) ?&Node`
 
 hit_test returns the deepest node containing point (x, y) in absolute
@@ -775,12 +781,15 @@ input_cursor_screen_pos); (0, 0) when no textarea node exists.
 
 ScrollState is a ScrollBox's scroll position (content cells hidden
 at the top/left). Offsets are clamped on every scroll operation.
+dragging/drag_offset track an in-progress scrollbar thumb drag.
 
 ```v
 pub struct ScrollState {
 pub mut:
-offset_x int
-offset_y int
+offset_x    int
+offset_y    int
+dragging    bool
+drag_offset int
 }
 ```
 
@@ -793,6 +802,16 @@ scroll_by moves the offsets by (dx, dy) clamped to
 
 handle_wheel applies a mouse_scroll event (3 cells per notch) via
 scroll_by; returns true when the position moved.
+
+### `pub fn (mut s ScrollState) handle_mouse(e &tui.Event, box_x int, box_y int, content_w int, content_h int, view_w int, view_h int) bool`
+
+handle_mouse applies a mouse event over a scrollbox whose rect
+starts at (box_x, box_y) with viewport view_w×view_h over content of
+content_w×content_h: wheel scrolls (handle_wheel), pressing the
+scrollbar thumb grabs it, dragging moves the offset (inverting
+scrollbar_geometry), pressing the track outside the thumb pages
+toward the press, and releasing ends the drag. Returns true when
+the position changed (or a drag was grabbed/released).
 
 ### `pub fn scrollbar_geometry(content_h int, view_h int, offset_y int) (int, int)`
 
