@@ -1,6 +1,6 @@
 <div align="center">
 
-# v-tui
+<img src="docs/assets/banner.svg" alt="v-tui" width="760">
 
 **The declarative-reactive TUI framework for [V](https://vlang.org)**
 
