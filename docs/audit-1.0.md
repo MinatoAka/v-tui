@@ -6,8 +6,9 @@
 > `reviewer.code`/`reviewer.security` mengembalikan
 > `files_scanned: 0` untuk sumber `.v` — "0 findings" dari mereka
 > **bukan** bukti bersih; audit ini manual (grep + baca jalur kode).
-> Tanggal: 2026-12-31. Status temuan: klasifikasi awal auditor,
-> menunggu keputusan pemilik untuk fase perbaikan.
+> Tanggal: 2026-12-31. Fase perbaikan disahkan pemilik ("gas") dan
+> dikerjakan pada commit `b47a7b7`; status per-temuan di bagian
+> "Status perbaikan" di bawah.
 
 Baseline A1 (fingerprint judul Stable, terurut, sha256):
 `f70e0f27129ffd83fc5597d5bebf3402cd471a4ee506a2aeb0621cdb1187250c`
@@ -87,6 +88,33 @@ Baseline A1 (fingerprint judul Stable, terurut, sha256):
 - **BK-5** Scanner reviewer tidak menjangkau `.v` (`files_scanned: 0`);
   audit V tetap manual sampai scanner mendukung V. Dicatat ke memory
   global (`reviewer-scanners-ignore-v-files`).
+
+## Status perbaikan (2026-12-31, commit `b47a7b7`)
+
+- **BLK-1 — teratasi dengan bukti CI.** Workflow
+  `.github/workflows/race.yml` dibuat (`v -race -cc clang test
+  ./vtui`; TSan tanpa GC sesuai `driver/race.v` V). Run
+  `52935636779` sukses 4m16s; CI normal untuk commit yang sama
+  (`52935605196`) juga sukses. Batas klaim: B1 terbukti hanya untuk
+  kasus yang dijalankan suite pada run itu. Catatan tool:
+  `deployer.ci_race` tetap error skema non-JSON walau workflow
+  sudah ada — dispatch dilakukan via `gh workflow run` (bug
+  diperbarui di memory global).
+- **BK-1 — selesai.** Test pengunci ditambahkan:
+  `test_diff_zero_size_buffers_is_empty` (cellbuffer),
+  `test_layout_root_zero_and_negative_size` (layout — juga
+  mengunci semantik overflow anak non-shrinkable),
+  `test_scrollbar_geometry_zero_view_is_zero` (widgets).
+- **BK-2 — selesai.** `content.v` kini meng-guard set bg dengan
+  `cells[k].len > 0` sebelum `line_spans.last()`.
+- **BK-3 — selesai.** Doc `Task[T]` di `reactive.v` kini melarang
+  copy by-value secara eksplisit; `docs/api.md` diregenerasi.
+- **BK-4 — koreksi atas laporan audit ini.** Ketiga situs
+  pembagian ternyata **sudah** ter-guard `aspect_ratio > 0`
+  (`layout.v:299,522,760`) — klaim "belum ada guard" di atas
+  keliru. Ditutup dengan test pengunci
+  `test_aspect_ratio_zero_is_ignored`.
+- **BK-5 — tetap terbuka** (limitas scanner, di luar repo ini).
 
 ## Belum dikerjakan (bukan temuan — memang di luar langkah 2)
 
