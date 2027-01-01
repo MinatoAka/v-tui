@@ -24,6 +24,7 @@ mut:
 	modal           vtui.ModalState
 	toast           vtui.ToastState
 	select          vtui.SelectState
+	palette         vtui.CommandPaletteState
 }
 
 const chart_data = [1.0, 3.0, 2.0, 5.0, 4.0, 7.0, 6.0, 9.0, 8.0, 11.0]
@@ -130,6 +131,7 @@ fn build_tree(st &DemoState) vtui.Node {
 				vtui.markdown_node('# About v-tui\n\n- **tabs**, spinner & **chart**\n- `code_block_node` renders source\n- [docs](https://github.com/MinatoAka/v-tui)', 34),
 				vtui.chart_state_node_t(st.chart, chart_data, 34, 5, st.theme),
 				vtui.canvas_node_t(wave, st.theme),
+				vtui.bar_chart_node_t(chart_data, 34, 4, st.theme),
 			]
 		}),
 	])
@@ -161,6 +163,10 @@ fn build_tree(st &DemoState) vtui.Node {
 	modal.layout.absolute = true
 	modal.layout.offset_x = 21
 	modal.layout.offset_y = 5
+	mut palette := vtui.command_palette_node_t(st.palette, st.theme)
+	palette.layout.absolute = true
+	palette.layout.offset_x = 21
+	palette.layout.offset_y = 5
 	mut toast := vtui.toast_node_t(st.toast, 46, st.theme)
 	toast.layout.absolute = true
 	toast.layout.offset_x = 30
@@ -168,7 +174,7 @@ fn build_tree(st &DemoState) vtui.Node {
 	return vtui.box(vtui.Layout{
 		direction: .column
 		align:     .stretch
-	}, dark, [header, body, footer, modal, toast])
+	}, dark, [header, body, footer, modal, palette, toast])
 }
 
 fn demo_key(mut st &DemoState, mut app &vtui.App, e &tui.Event) bool {
@@ -201,7 +207,21 @@ fn demo_key(mut st &DemoState, mut app &vtui.App, e &tui.Event) bool {
 		}
 		return true
 	}
+	if st.palette.is_open() {
+		handled := st.palette.handle_key(e.code, e.utf8, e.modifiers.has(.ctrl),
+			e.modifiers.has(.alt))
+		if !st.palette.is_open() {
+			if cmd := st.palette.selected() {
+				st.toast.show('Ran: ${cmd}')
+			}
+		}
+		return handled
+	}
 	if st.focus != 0 {
+		if e.code == .p {
+			st.palette.open()
+			return true
+		}
 		if e.code == .m {
 			st.modal.show()
 			return true
@@ -313,6 +333,7 @@ fn main() {
 		spinner: vtui.new_spinner()
 		toast:   vtui.new_toast('Welcome — press M for dialog, T for toast')
 		select:  vtui.new_select(['Dark', 'Light', 'Solarized'], 0)
+		palette: vtui.new_command_palette(['Toggle dialog', 'Show toast', 'About tab', 'Reset counter'])
 		count:   vtui.signal(0)
 		tracker: vtui.new_tracker()
 		list:    vtui.new_list_state([

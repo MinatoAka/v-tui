@@ -9,6 +9,27 @@ Low-level API may change at any time.
 
 _(nothing yet)_
 
+## [1.4.0] - 2026-12-31
+
+New widgets (Stable API additions, backward compatible):
+
+- **Command Palette**: filterable command list over an embedded
+  input (`CommandPaletteState`, `command_palette_node`/
+  `command_palette_node_t`) — type to filter, arrows to highlight,
+  Enter to choose, Esc to cancel.
+- **BarChart**: vertical block bar chart (`bar_chart_node`/
+  `bar_chart_node_t`) completing the chart family.
+- **Interactive Table**: selectable, scrolling `TableState`
+  (`new_table`, `table_state_node`/`table_state_node_t`) with
+  themed header and accent selection row.
+- **Help bar**: one-row keymap legend (`help_node`/
+  `help_node_t`).
+- **LogViewer**: append-only scrolling log (`LogViewerState`,
+  `log_viewer_node`/`log_viewer_node_t`) with follow-the-tail
+  mode and keyboard scrolling.
+
+The demo shows the palette (press P) and the bar chart.
+
 ## [1.3.0] - 2026-12-31
 
 New widgets (Stable API additions, backward compatible):

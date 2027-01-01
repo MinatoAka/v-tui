@@ -1319,6 +1319,178 @@ id 'select'.
 
 select_node_t is select_node with an explicit theme.
 
+#### `pub struct CommandPaletteState`
+
+CommandPaletteState is a command palette's state: the command
+list, a filter query edited through an embedded InputState, the
+highlighted row within the filtered list, and open/closed.
+Keyboard (via handle_key): printable/backspace edits the query,
+Up/Down (arrows only, so j/k still type) moves the highlight,
+Enter closes keeping the highlight readable via selected(), Esc
+closes without choosing.
+
+```v
+pub struct CommandPaletteState {
+pub mut:
+commands  []string
+input     InputState
+highlight int
+open      bool
+}
+```
+
+#### `pub fn new_command_palette(commands []string) CommandPaletteState`
+
+new_command_palette creates a closed CommandPaletteState.
+
+#### `pub fn (mut s CommandPaletteState) open()`
+
+open shows the palette with an empty query and highlight at 0.
+
+#### `pub fn (mut s CommandPaletteState) close()`
+
+close hides the palette; the highlight is kept for selected().
+
+#### `pub fn (s &CommandPaletteState) is_open() bool`
+
+is_open reports whether the palette is currently shown.
+
+#### `pub fn (s &CommandPaletteState) filtered() []string`
+
+filtered returns the commands whose text contains the query
+(case-insensitive substring; empty query matches all).
+
+#### `pub fn (s &CommandPaletteState) selected() ?string`
+
+selected returns the highlighted filtered command, or none when
+the filtered list is empty.
+
+#### `pub fn (mut s CommandPaletteState) handle_key(code tui.KeyCode, input string, ctrl bool, alt bool) bool`
+
+handle_key drives the palette while open (see the type doc). It
+returns true when the key was handled (including Enter/Esc
+closing, after which selected() still reports the choice).
+
+#### `pub fn command_palette_node(state &CommandPaletteState) Node`
+
+command_palette_node builds the palette panel: a query row with a
+block cursor, then the filtered commands (highlighted row in
+accent). Closed palettes render an empty node. Id 'palette'.
+
+#### `pub fn command_palette_node_t(state &CommandPaletteState, theme Theme) Node`
+
+command_palette_node_t is command_palette_node with a theme.
+
+#### `pub fn bar_chart_node(data []f64, width int, height int) Node`
+
+bar_chart_node builds a vertical bar chart of `data` rescaled to
+`width` bars × `height` rows using full blocks, colored with the
+default theme accent. Empty data renders blank rows. Id 'barchart'.
+
+#### `pub fn bar_chart_node_t(data []f64, width int, height int, theme Theme) Node`
+
+bar_chart_node_t is bar_chart_node with an explicit theme.
+
+#### `pub struct TableState`
+
+TableState is an interactive table's state: headers, rows, and
+the selected row index. Keyboard: Up/k and Down/j move (clamped),
+Home/End jump to the first/last row.
+
+```v
+pub struct TableState {
+pub mut:
+headers  []string
+rows     [][]string
+selected int
+}
+```
+
+#### `pub fn new_table(headers []string, rows [][]string) TableState`
+
+new_table creates a TableState; selected starts at 0.
+
+#### `pub fn (mut s TableState) set_selected(i int) bool`
+
+set_selected clamps and sets the selected row; true when changed.
+
+#### `pub fn (mut s TableState) handle_key(code tui.KeyCode) bool`
+
+handle_key moves the selection with Up/k, Down/j, Home, and End
+(clamped). It returns true when the selection changed.
+
+#### `pub fn (s &TableState) visible_range(height int) (int, int)`
+
+visible_range returns the [start, end) row window of the given
+body height that shows the selection.
+
+#### `pub fn table_state_node(state &TableState, height int) Node`
+
+table_state_node builds the interactive table: accent-bold
+header, dim separator, and `height` body rows around the
+selection (selected row in accent). Column widths are the widest
+cell per column. The container is focusable with id 'table'.
+
+#### `pub fn table_state_node_t(state &TableState, height int, theme Theme) Node`
+
+table_state_node_t is table_state_node with an explicit theme.
+
+#### `pub fn help_node(bindings []string) Node`
+
+help_node builds a one-row keymap legend: each binding dimmed and
+italic, joined by '  ·  '. Id 'help'.
+
+#### `pub fn help_node_t(bindings []string, theme Theme) Node`
+
+help_node_t is help_node with an explicit theme.
+
+#### `pub struct LogViewerState`
+
+LogViewerState is a scrolling log viewer's state: appended lines
+plus a scroll offset counted back from the tail (0 = following
+the newest lines). Keyboard: Up/Down scroll by one, PageUp/
+PageDown by ten, Home jumps to the top, End re-enters follow mode.
+
+```v
+pub struct LogViewerState {
+pub mut:
+lines  []string
+offset int
+follow bool = true
+}
+```
+
+#### `pub fn new_log_viewer() LogViewerState`
+
+new_log_viewer creates an empty LogViewerState in follow mode.
+
+#### `pub fn (mut s LogViewerState) append(line string)`
+
+append adds one log line; in follow mode the view stays pinned to
+the newest lines.
+
+#### `pub fn (s &LogViewerState) visible_range(height int) (int, int)`
+
+visible_range returns the [start, end) line window for `height`
+rows: bottom-pinned when following (offset 0), otherwise scrolled
+back by `offset` lines from the tail, clamped to the content.
+
+#### `pub fn (mut s LogViewerState) handle_key(code tui.KeyCode) bool`
+
+handle_key scrolls with Up/Down (by one), PageUp/PageDown (by
+ten), Home (top), and End (follow tail). It returns true when
+the view changed.
+
+#### `pub fn log_viewer_node(state &LogViewerState, width int, height int) Node`
+
+log_viewer_node builds the visible window of log lines truncated
+to `width` columns. The container is focusable with id
+'logviewer'.
+
+#### `pub fn log_viewer_node_t(state &LogViewerState, width int, height int, theme Theme) Node`
+
+log_viewer_node_t is log_viewer_node with an explicit theme.
+
 ## Low-level API
 
 ### vtui/cellbuffer.v

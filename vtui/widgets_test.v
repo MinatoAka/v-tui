@@ -1162,6 +1162,114 @@ fn test_select_open_choose_cycle() {
 	assert !empty.handle_key(.down)
 }
 
+fn test_command_palette_filter_choose() {
+	mut s := new_command_palette(['Open file', 'Save', 'Save all', 'Quit'])
+	assert !s.is_open()
+	assert !s.handle_key(.down, '', false, false)
+	s.open()
+	assert s.is_open()
+	assert s.filtered().len == 4
+	// type query 'sa' -> Save / Save all remain
+	assert s.handle_key(.null, 's', false, false) || s.input.text.len > 0
+	s.handle_key(.null, 'a', false, false)
+	f := s.filtered()
+	assert f.len == 2 && f[0] == 'Save'
+	// Down (arrow only) moves highlight; Enter closes keeping choice
+	assert s.handle_key(.down, '', false, false)
+	assert (s.selected() or { '' }) == 'Save all'
+	s.handle_key(.enter, '', false, false)
+	assert !s.is_open()
+	assert (s.selected() or { '' }) == 'Save all'
+	// Esc closes without emphasis on choice; node empty when closed
+	s.open()
+	s.handle_key(.escape, '', false, false)
+	assert !s.is_open()
+	assert command_palette_node(&s).children.len == 0
+	assert command_palette_node_t(&s, light_theme()).id == 'palette'
+}
+
+fn test_bar_chart_levels() {
+	n := bar_chart_node([0.0, 10.0], 2, 3)
+	assert n.id == 'barchart'
+	assert n.children.len == 3
+	// max bar reaches the top row, min bar only the bottom row
+	assert n.children[0].spans[0].text.runes()[1] == `█`
+	assert n.children[0].spans[0].text.runes()[0] == ` `
+	assert n.children[2].spans[0].text.runes()[0] == `█`
+	assert bar_chart_node([], 4, 2).children[0].spans[0].text == '    '
+	assert bar_chart_node_t([1.0], 3, 2, light_theme()).children.len == 2
+}
+
+fn test_table_state_selection_window() {
+	mut s := new_table(['Name', 'Val'], [['a', '1'], ['b', '2'], ['c', '3'], ['d', '4']])
+	assert s.handle_key(.down)
+	assert s.selected == 1
+	assert s.handle_key(.end)
+	assert s.selected == 3
+	assert !s.handle_key(.down)
+	assert s.handle_key(.home)
+	assert s.selected == 0
+	start, end := s.visible_range(2)
+	assert start == 0 && end == 2
+	s.set_selected(3)
+	start2, end2 := s.visible_range(2)
+	assert start2 == 2 && end2 == 4
+	n := table_state_node(&s, 2)
+	assert n.id == 'table'
+	// header + separator + 2 body rows
+	assert n.children.len == 4
+	assert n.children[0].spans[0].text.contains('Name')
+	// selected row (last body row) carries the accent background
+	last := n.children[3]
+	mut has_bg := false
+	for sp in last.spans {
+		if sp.has_bg {
+			has_bg = true
+		}
+	}
+	assert has_bg
+	assert table_state_node_t(&s, 2, light_theme()).focusable
+}
+
+fn test_help_node_joins_bindings() {
+	n := help_node(['M dialog', 'T toast'])
+	assert n.id == 'help'
+	mut joined := ''
+	for sp in n.spans {
+		joined += sp.text
+	}
+	assert joined == 'M dialog  ·  T toast'
+	assert help_node_t([], light_theme()).spans.len == 0
+}
+
+fn test_log_viewer_follow_and_scroll() {
+	mut s := new_log_viewer()
+	for i in 0 .. 10 {
+		s.append('line${i}')
+	}
+	start, end := s.visible_range(3)
+	assert start == 7 && end == 10
+	// scroll up leaves follow mode
+	assert s.handle_key(.up)
+	assert !s.follow
+	start2, _ := s.visible_range(3)
+	assert start2 == 6
+	// End returns to follow
+	assert s.handle_key(.end)
+	assert s.follow
+	start3, _ := s.visible_range(3)
+	assert start3 == 7
+	// appends keep following the newest lines
+	s.append('line10')
+	start4, end4 := s.visible_range(3)
+	assert start4 == 8 && end4 == 11
+	n := log_viewer_node(&s, 20, 3)
+	assert n.id == 'logviewer'
+	assert n.children.len == 3
+	assert n.children[2].text == 'line10'
+	assert log_viewer_node_t(&s, 20, 3, light_theme()).focusable
+}
+
 fn test_radio_group_selection() {
 	mut s := new_radio_group(['a', 'b', 'c'], 5)
 	assert s.selected == 2

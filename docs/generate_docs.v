@@ -210,6 +210,34 @@ fn stable_titles() map[string]bool {
 		'pub fn (mut s SelectState) handle_key(code tui.KeyCode) bool':                                                                           true
 		'pub fn select_node(state &SelectState) Node':                                                                                            true
 		'pub fn select_node_t(state &SelectState, theme Theme) Node':                                                                             true
+		'pub struct CommandPaletteState':                                                                                                         true
+		'pub fn new_command_palette(commands []string) CommandPaletteState':                                                                      true
+		'pub fn (mut s CommandPaletteState) open()':                                                                                              true
+		'pub fn (mut s CommandPaletteState) close()':                                                                                             true
+		'pub fn (s &CommandPaletteState) is_open() bool':                                                                                         true
+		'pub fn (s &CommandPaletteState) filtered() []string':                                                                                    true
+		'pub fn (s &CommandPaletteState) selected() ?string':                                                                                     true
+		'pub fn (mut s CommandPaletteState) handle_key(code tui.KeyCode, input string, ctrl bool, alt bool) bool':                                true
+		'pub fn command_palette_node(state &CommandPaletteState) Node':                                                                           true
+		'pub fn command_palette_node_t(state &CommandPaletteState, theme Theme) Node':                                                            true
+		'pub fn bar_chart_node(data []f64, width int, height int) Node':                                                                          true
+		'pub fn bar_chart_node_t(data []f64, width int, height int, theme Theme) Node':                                                           true
+		'pub struct TableState':                                                                                                                  true
+		'pub fn new_table(headers []string, rows [][]string) TableState':                                                                         true
+		'pub fn (mut s TableState) set_selected(i int) bool':                                                                                     true
+		'pub fn (mut s TableState) handle_key(code tui.KeyCode) bool':                                                                            true
+		'pub fn (s &TableState) visible_range(height int) (int, int)':                                                                            true
+		'pub fn table_state_node(state &TableState, height int) Node':                                                                            true
+		'pub fn table_state_node_t(state &TableState, height int, theme Theme) Node':                                                             true
+		'pub fn help_node(bindings []string) Node':                                                                                               true
+		'pub fn help_node_t(bindings []string, theme Theme) Node':                                                                                true
+		'pub struct LogViewerState':                                                                                                              true
+		'pub fn new_log_viewer() LogViewerState':                                                                                                 true
+		'pub fn (mut s LogViewerState) append(line string)':                                                                                      true
+		'pub fn (s &LogViewerState) visible_range(height int) (int, int)':                                                                        true
+		'pub fn (mut s LogViewerState) handle_key(code tui.KeyCode) bool':                                                                        true
+		'pub fn log_viewer_node(state &LogViewerState, width int, height int) Node':                                                              true
+		'pub fn log_viewer_node_t(state &LogViewerState, width int, height int, theme Theme) Node':                                               true
 	}
 }
 

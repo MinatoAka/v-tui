@@ -2790,3 +2790,524 @@ pub fn select_node_t(state &SelectState, theme Theme) Node {
 	n.id = 'select'
 	return n
 }
+
+// CommandPaletteState is a command palette's state: the command
+// list, a filter query edited through an embedded InputState, the
+// highlighted row within the filtered list, and open/closed.
+// Keyboard (via handle_key): printable/backspace edits the query,
+// Up/Down (arrows only, so j/k still type) moves the highlight,
+// Enter closes keeping the highlight readable via selected(), Esc
+// closes without choosing.
+pub struct CommandPaletteState {
+pub mut:
+	commands  []string
+	input     InputState
+	highlight int
+	open      bool
+}
+
+// new_command_palette creates a closed CommandPaletteState.
+pub fn new_command_palette(commands []string) CommandPaletteState {
+	return CommandPaletteState{
+		commands: commands
+	}
+}
+
+// open shows the palette with an empty query and highlight at 0.
+pub fn (mut s CommandPaletteState) open() {
+	s.open = true
+	s.input = InputState{}
+	s.highlight = 0
+}
+
+// close hides the palette; the highlight is kept for selected().
+pub fn (mut s CommandPaletteState) close() {
+	s.open = false
+}
+
+// is_open reports whether the palette is currently shown.
+pub fn (s &CommandPaletteState) is_open() bool {
+	return s.open
+}
+
+// filtered returns the commands whose text contains the query
+// (case-insensitive substring; empty query matches all).
+pub fn (s &CommandPaletteState) filtered() []string {
+	q := s.input.text.to_lower()
+	if q.len == 0 {
+		return s.commands
+	}
+	mut out := []string{}
+	for c in s.commands {
+		if c.to_lower().contains(q) {
+			out << c
+		}
+	}
+	return out
+}
+
+// selected returns the highlighted filtered command, or none when
+// the filtered list is empty.
+pub fn (s &CommandPaletteState) selected() ?string {
+	f := s.filtered()
+	if f.len == 0 {
+		return none
+	}
+	mut h := s.highlight
+	if h < 0 {
+		h = 0
+	}
+	if h > f.len - 1 {
+		h = f.len - 1
+	}
+	return f[h]
+}
+
+// handle_key drives the palette while open (see the type doc). It
+// returns true when the key was handled (including Enter/Esc
+// closing, after which selected() still reports the choice).
+pub fn (mut s CommandPaletteState) handle_key(code tui.KeyCode, input string, ctrl bool, alt bool) bool {
+	if !s.open {
+		return false
+	}
+	if code == .escape {
+		s.close()
+		return true
+	}
+	if code == .enter {
+		s.close()
+		return true
+	}
+	if code == .up {
+		if s.highlight > 0 {
+			s.highlight--
+			return true
+		}
+		return false
+	}
+	if code == .down {
+		if s.highlight < s.filtered().len - 1 {
+			s.highlight++
+			return true
+		}
+		return false
+	}
+	changed := s.input.handle_key_ex(code, input, ctrl, alt)
+	if changed {
+		f := s.filtered()
+		if f.len == 0 {
+			s.highlight = 0
+		} else if s.highlight > f.len - 1 {
+			s.highlight = f.len - 1
+		}
+	}
+	return changed
+}
+
+// command_palette_node builds the palette panel: a query row with a
+// block cursor, then the filtered commands (highlighted row in
+// accent). Closed palettes render an empty node. Id 'palette'.
+pub fn command_palette_node(state &CommandPaletteState) Node {
+	return command_palette_node_t(state, default_theme())
+}
+
+// command_palette_node_t is command_palette_node with a theme.
+pub fn command_palette_node_t(state &CommandPaletteState, theme Theme) Node {
+	if !state.is_open() {
+		mut empty := text_node('')
+		empty.id = 'palette'
+		return empty
+	}
+	mut query_row := text_node('❯ ${state.input.text}▌')
+	query_row.fg = theme.fg
+	query_row.bold = true
+	mut nodes := [query_row]
+	f := state.filtered()
+	if f.len == 0 {
+		mut none_row := text_node('  (no matches)')
+		none_row.fg = theme.dim_fg
+		none_row.italic = true
+		nodes << none_row
+	}
+	for i, cmd in f {
+		mut row := text_node('  ${cmd}')
+		if i == state.highlight {
+			row.text = '▸ ${cmd}'
+			row.bg = theme.accent
+			row.fg = theme.accent_fg
+			row.paint_bg = true
+			row.bold = true
+		} else {
+			row.fg = theme.dim_fg
+		}
+		nodes << row
+	}
+	mut n := container_node(Layout{ direction: .column }, nodes)
+	n.focusable = true
+	n.id = 'palette'
+	return n
+}
+
+// bar_chart_node builds a vertical bar chart of `data` rescaled to
+// `width` bars × `height` rows using full blocks, colored with the
+// default theme accent. Empty data renders blank rows. Id 'barchart'.
+pub fn bar_chart_node(data []f64, width int, height int) Node {
+	return bar_chart_node_t(data, width, height, default_theme())
+}
+
+// bar_chart_node_t is bar_chart_node with an explicit theme.
+pub fn bar_chart_node_t(data []f64, width int, height int, theme Theme) Node {
+	if width <= 0 || height <= 0 {
+		mut empty := text_node('')
+		empty.id = 'barchart'
+		return empty
+	}
+	mut levels := []int{}
+	for _ in 0 .. width {
+		levels << 0
+	}
+	if data.len > 0 {
+		mut minv := data[0]
+		mut maxv := data[0]
+		for v in data {
+			if v != v {
+				continue
+			}
+			if v < minv {
+				minv = v
+			}
+			if v > maxv {
+				maxv = v
+			}
+		}
+		for i in 0 .. width {
+			mut idx := int((f64(i) + 0.5) * f64(data.len) / f64(width))
+			if idx > data.len - 1 {
+				idx = data.len - 1
+			}
+			v := data[idx]
+			mut lvl := 0
+			if maxv > minv && v == v {
+				lvl = int((v - minv) / (maxv - minv) * f64(height - 1) + 0.5)
+				if lvl > height - 1 {
+					lvl = height - 1
+				}
+			} else if maxv == minv {
+				lvl = height - 1
+			}
+			levels[i] = lvl
+		}
+	}
+	mut nodes := []Node{}
+	for lvl := height - 1; lvl >= 0; lvl-- {
+		mut row := []rune{}
+		for i in 0 .. width {
+			if levels[i] >= lvl {
+				row << `█`
+			} else {
+				row << ` `
+			}
+		}
+		nodes << span_node([
+			Span{
+				text:   row.string()
+				fg:     theme.accent
+				has_fg: true
+				bold:   true
+			},
+		])
+	}
+	mut n := container_node(Layout{ direction: .column }, nodes)
+	n.id = 'barchart'
+	return n
+}
+
+// TableState is an interactive table's state: headers, rows, and
+// the selected row index. Keyboard: Up/k and Down/j move (clamped),
+// Home/End jump to the first/last row.
+pub struct TableState {
+pub mut:
+	headers  []string
+	rows     [][]string
+	selected int
+}
+
+// new_table creates a TableState; selected starts at 0.
+pub fn new_table(headers []string, rows [][]string) TableState {
+	return TableState{
+		headers: headers
+		rows:    rows
+	}
+}
+
+// set_selected clamps and sets the selected row; true when changed.
+pub fn (mut s TableState) set_selected(i int) bool {
+	mut v := i
+	if v < 0 {
+		v = 0
+	}
+	if s.rows.len > 0 && v > s.rows.len - 1 {
+		v = s.rows.len - 1
+	}
+	changed := v != s.selected
+	s.selected = v
+	return changed
+}
+
+// handle_key moves the selection with Up/k, Down/j, Home, and End
+// (clamped). It returns true when the selection changed.
+pub fn (mut s TableState) handle_key(code tui.KeyCode) bool {
+	if code == .up || code == .k {
+		return s.set_selected(s.selected - 1)
+	}
+	if code == .down || code == .j {
+		return s.set_selected(s.selected + 1)
+	}
+	if code == .home {
+		return s.set_selected(0)
+	}
+	if code == .end {
+		return s.set_selected(s.rows.len - 1)
+	}
+	return false
+}
+
+// visible_range returns the [start, end) row window of the given
+// body height that shows the selection.
+pub fn (s &TableState) visible_range(height int) (int, int) {
+	return list_window_range(s.rows.len, s.selected, height)
+}
+
+// table_state_node builds the interactive table: accent-bold
+// header, dim separator, and `height` body rows around the
+// selection (selected row in accent). Column widths are the widest
+// cell per column. The container is focusable with id 'table'.
+pub fn table_state_node(state &TableState, height int) Node {
+	return table_state_node_t(state, height, default_theme())
+}
+
+// table_state_node_t is table_state_node with an explicit theme.
+pub fn table_state_node_t(state &TableState, height int, theme Theme) Node {
+	ncols := state.headers.len
+	mut widths := []int{len: ncols}
+	for i in 0 .. ncols {
+		mut mw := str_width(state.headers[i])
+		for row in state.rows {
+			if i < row.len {
+				rw := str_width(row[i])
+				if rw > mw {
+					mw = rw
+				}
+			}
+		}
+		widths[i] = mw
+	}
+	mut total_w := 0
+	for w in widths {
+		total_w += w
+	}
+	if ncols > 1 {
+		total_w += ncols - 1
+	}
+	span_row := fn [theme] (cells []string, widths []int, selected bool) Node {
+		mut spans := []Span{}
+		for i, cell_text in cells {
+			txt := pad_to_width(truncate_cols(cell_text, widths[i]), widths[i])
+			if i > 0 {
+				spans << Span{
+					text:   ' '
+					fg:     theme.dim_fg
+					has_fg: true
+				}
+			}
+			if selected {
+				spans << Span{
+					text:   txt
+					fg:     theme.accent_fg
+					bg:     theme.accent
+					has_fg: true
+					has_bg: true
+					bold:   true
+				}
+			} else {
+				spans << Span{
+					text:   txt
+					fg:     theme.fg
+					has_fg: true
+				}
+			}
+		}
+		return span_node(spans)
+	}
+	mut nodes := []Node{}
+	mut header_spans := []Span{}
+	for i, htxt in state.headers {
+		if i > 0 {
+			header_spans << Span{
+				text:   ' '
+				fg:     theme.dim_fg
+				has_fg: true
+			}
+		}
+		header_spans << Span{
+			text:   pad_to_width(truncate_cols(htxt, widths[i]), widths[i])
+			fg:     theme.accent
+			has_fg: true
+			bold:   true
+		}
+	}
+	nodes << span_node(header_spans)
+	nodes << span_node([
+		Span{
+			text:   '─'.repeat(total_w)
+			fg:     theme.border
+			has_fg: true
+		},
+	])
+	start, end := state.visible_range(height)
+	for ri in start .. end {
+		row := state.rows[ri]
+		mut cells := []string{}
+		for ci in 0 .. ncols {
+			cells << if ci < row.len { row[ci] } else { '' }
+		}
+		nodes << span_row(cells, widths, ri == state.selected)
+	}
+	mut n := container_node(Layout{ direction: .column }, nodes)
+	n.focusable = true
+	n.id = 'table'
+	return n
+}
+
+// help_node builds a one-row keymap legend: each binding dimmed and
+// italic, joined by '  ·  '. Id 'help'.
+pub fn help_node(bindings []string) Node {
+	return help_node_t(bindings, default_theme())
+}
+
+// help_node_t is help_node with an explicit theme.
+pub fn help_node_t(bindings []string, theme Theme) Node {
+	mut spans := []Span{}
+	for i, b in bindings {
+		if i > 0 {
+			spans << Span{
+				text:   '  ·  '
+				fg:     theme.border
+				has_fg: true
+			}
+		}
+		spans << Span{
+			text:   b
+			fg:     theme.dim_fg
+			has_fg: true
+			italic: true
+		}
+	}
+	mut n := span_node(spans)
+	n.id = 'help'
+	return n
+}
+
+// LogViewerState is a scrolling log viewer's state: appended lines
+// plus a scroll offset counted back from the tail (0 = following
+// the newest lines). Keyboard: Up/Down scroll by one, PageUp/
+// PageDown by ten, Home jumps to the top, End re-enters follow mode.
+pub struct LogViewerState {
+pub mut:
+	lines  []string
+	offset int
+	follow bool = true
+}
+
+// new_log_viewer creates an empty LogViewerState in follow mode.
+pub fn new_log_viewer() LogViewerState {
+	return LogViewerState{}
+}
+
+// append adds one log line; in follow mode the view stays pinned to
+// the newest lines.
+pub fn (mut s LogViewerState) append(line string) {
+	s.lines << line
+}
+
+// visible_range returns the [start, end) line window for `height`
+// rows: bottom-pinned when following (offset 0), otherwise scrolled
+// back by `offset` lines from the tail, clamped to the content.
+pub fn (s &LogViewerState) visible_range(height int) (int, int) {
+	if height <= 0 || s.lines.len == 0 {
+		return 0, 0
+	}
+	mut max_start := s.lines.len - height
+	if max_start < 0 {
+		max_start = 0
+	}
+	mut start := s.lines.len - height - s.offset
+	if start < 0 {
+		start = 0
+	}
+	if start > max_start {
+		start = max_start
+	}
+	end := start + height
+	if end > s.lines.len {
+		return start, s.lines.len
+	}
+	return start, end
+}
+
+// handle_key scrolls with Up/Down (by one), PageUp/PageDown (by
+// ten), Home (top), and End (follow tail). It returns true when
+// the view changed.
+pub fn (mut s LogViewerState) handle_key(code tui.KeyCode) bool {
+	old_offset := s.offset
+	match code {
+		.up, .k {
+			s.offset++
+		}
+		.down, .j {
+			s.offset--
+		}
+		.page_up {
+			s.offset += 10
+		}
+		.page_down {
+			s.offset -= 10
+		}
+		.home {
+			s.offset = s.lines.len
+		}
+		.end {
+			s.offset = 0
+		}
+		else {
+			return false
+		}
+	}
+	if s.offset < 0 {
+		s.offset = 0
+	}
+	s.follow = s.offset == 0
+	return s.offset != old_offset
+}
+
+// log_viewer_node builds the visible window of log lines truncated
+// to `width` columns. The container is focusable with id
+// 'logviewer'.
+pub fn log_viewer_node(state &LogViewerState, width int, height int) Node {
+	return log_viewer_node_t(state, width, height, default_theme())
+}
+
+// log_viewer_node_t is log_viewer_node with an explicit theme.
+pub fn log_viewer_node_t(state &LogViewerState, width int, height int, theme Theme) Node {
+	start, end := state.visible_range(height)
+	mut nodes := []Node{}
+	for i in start .. end {
+		mut row := text_node(truncate_graphemes(state.lines[i], width))
+		row.fg = theme.fg
+		nodes << row
+	}
+	mut n := container_node(Layout{ direction: .column }, nodes)
+	n.focusable = true
+	n.id = 'logviewer'
+	return n
+}
