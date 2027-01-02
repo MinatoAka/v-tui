@@ -1491,6 +1491,46 @@ to `width` columns. The container is focusable with id
 
 log_viewer_node_t is log_viewer_node with an explicit theme.
 
+#### `pub struct ChartSeries`
+
+ChartSeries is one plotted series in chart_multi_node: values
+drawn either as braille line segments (dots=false, the default
+chart style) or as ● points at each value (dots=true). fg/has_fg
+override the theme color for this series.
+
+```v
+pub struct ChartSeries {
+pub mut:
+label  string
+values []f64
+fg     tui.Color
+has_fg bool
+dots   bool
+}
+```
+
+#### `pub fn chart_multi_node(series []ChartSeries, width int, height int) Node`
+
+chart_multi_node plots several series over one shared value
+range: braille series as lines, dots series as ● points on top.
+The first row is a legend ('● label' for dots series, '· label'
+for braille series). Id 'chart'.
+
+#### `pub fn chart_multi_node_t(series []ChartSeries, width int, height int, theme Theme) Node`
+
+chart_multi_node_t is chart_multi_node with an explicit theme.
+
+#### `pub fn donut_node(ratio f64, width int, height int) Node`
+
+donut_node builds a braille ring gauge: the ring is drawn
+clockwise from the top, filled (accent) up to `ratio` (clamped
+0..1) and dim for the remainder. Width×height are in cells.
+Id 'donut'.
+
+#### `pub fn donut_node_t(ratio f64, width int, height int, theme Theme) Node`
+
+donut_node_t is donut_node with an explicit theme.
+
 ## Low-level API
 
 ### vtui/cellbuffer.v

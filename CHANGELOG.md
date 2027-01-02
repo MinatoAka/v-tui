@@ -9,6 +9,20 @@ Low-level API may change at any time.
 
 _(nothing yet)_
 
+## [1.5.0] - 2027-01-02
+
+New widgets (Stable API additions, backward compatible):
+
+- **Multi-series chart**: `ChartSeries` + `chart_multi_node`/
+  `chart_multi_node_t` — several series over one shared range
+  with per-series colors, braille lines and/or ● dots, plus a
+  legend row. This closes the gap to full chart UIs (close +
+  EMA overlays) that single-series `chart_node` could not draw.
+- **Donut gauge**: `donut_node`/`donut_node_t` — braille ring
+  filled clockwise from the top to `ratio`, dim remainder.
+
+Generated docs verified in sync (208 Stable declarations).
+
 ## [1.4.0] - 2026-12-31
 
 New widgets (Stable API additions, backward compatible):

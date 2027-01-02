@@ -1270,6 +1270,78 @@ fn test_log_viewer_follow_and_scroll() {
 	assert log_viewer_node_t(&s, 20, 3, light_theme()).focusable
 }
 
+fn join_row_text(n Node) string {
+	mut s := ''
+	for sp in n.spans {
+		s += sp.text
+	}
+	return s
+}
+
+fn test_chart_multi_dots_and_braille() {
+	series := [
+		ChartSeries{
+			label:  'close'
+			values: [0.0, 5.0, 10.0]
+			dots:   true
+		},
+		ChartSeries{
+			label:  'ema'
+			values: [10.0, 5.0, 0.0]
+		},
+	]
+	n := chart_multi_node(series, 10, 4)
+	assert n.id == 'chart'
+	// legend row + 4 plot rows
+	assert n.children.len == 5
+	legend := join_row_text(n.children[0])
+	assert legend.contains('close') && legend.contains('ema')
+	// ascending dots: ● bottom-left and top-right
+	bottom := join_row_text(n.children[4])
+	top := join_row_text(n.children[1])
+	assert bottom.runes()[0] == `●`
+	assert top.runes().last() == `●`
+	assert chart_multi_node_t(series, 10, 4, light_theme()).children.len == 5
+	assert chart_multi_node([], 10, 4).children.len == 0
+}
+
+fn test_donut_fill_states() {
+	th := light_theme()
+	full := donut_node_t(1.0, 8, 4, th)
+	assert full.id == 'donut'
+	assert full.children.len == 4
+	mut saw_accent := false
+	for row in full.children {
+		assert row_width(row) == 8
+		for sp in row.spans {
+			if sp.has_fg && sp.fg == th.accent {
+				saw_accent = true
+			}
+		}
+	}
+	assert saw_accent
+	empty := donut_node_t(0.0, 8, 4, th)
+	mut empty_accent_runes := 0
+	mut full_accent_runes := 0
+	for row in empty.children {
+		for sp in row.spans {
+			if sp.has_fg && sp.fg == th.accent {
+				empty_accent_runes += sp.text.runes().len
+			}
+		}
+	}
+	for row in full.children {
+		for sp in row.spans {
+			if sp.has_fg && sp.fg == th.accent {
+				full_accent_runes += sp.text.runes().len
+			}
+		}
+	}
+	// at ratio 0 only the exact top-center dot(s) at angle 0 count
+	assert empty_accent_runes < full_accent_runes
+	assert donut_node(0.5, 6, 3).children.len == 3
+}
+
 fn test_radio_group_selection() {
 	mut s := new_radio_group(['a', 'b', 'c'], 5)
 	assert s.selected == 2

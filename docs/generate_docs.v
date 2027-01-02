@@ -210,6 +210,11 @@ fn stable_titles() map[string]bool {
 		'pub fn (mut s SelectState) handle_key(code tui.KeyCode) bool':                                                                           true
 		'pub fn select_node(state &SelectState) Node':                                                                                            true
 		'pub fn select_node_t(state &SelectState, theme Theme) Node':                                                                             true
+		'pub struct ChartSeries':                                                                                                                 true
+		'pub fn chart_multi_node(series []ChartSeries, width int, height int) Node':                                                              true
+		'pub fn chart_multi_node_t(series []ChartSeries, width int, height int, theme Theme) Node':                                               true
+		'pub fn donut_node(ratio f64, width int, height int) Node':                                                                               true
+		'pub fn donut_node_t(ratio f64, width int, height int, theme Theme) Node':                                                                true
 		'pub struct CommandPaletteState':                                                                                                         true
 		'pub fn new_command_palette(commands []string) CommandPaletteState':                                                                      true
 		'pub fn (mut s CommandPaletteState) open()':                                                                                              true

@@ -1,5 +1,6 @@
 module vtui
 
+import math
 import term.ui as tui
 
 // box is a container widget with a painted background (paint_bg on).
@@ -3309,5 +3310,324 @@ pub fn log_viewer_node_t(state &LogViewerState, width int, height int, theme The
 	mut n := container_node(Layout{ direction: .column }, nodes)
 	n.focusable = true
 	n.id = 'logviewer'
+	return n
+}
+
+// ChartSeries is one plotted series in chart_multi_node: values
+// drawn either as braille line segments (dots=false, the default
+// chart style) or as ● points at each value (dots=true). fg/has_fg
+// override the theme color for this series.
+pub struct ChartSeries {
+pub mut:
+	label  string
+	values []f64
+	fg     tui.Color
+	has_fg bool
+	dots   bool
+}
+
+fn series_color(s ChartSeries, idx int, theme Theme) tui.Color {
+	if s.has_fg {
+		return s.fg
+	}
+	if idx == 0 {
+		return theme.accent
+	}
+	return theme.dim_fg
+}
+
+// chart_multi_node plots several series over one shared value
+// range: braille series as lines, dots series as ● points on top.
+// The first row is a legend ('● label' for dots series, '· label'
+// for braille series). Id 'chart'.
+pub fn chart_multi_node(series []ChartSeries, width int, height int) Node {
+	return chart_multi_node_t(series, width, height, default_theme())
+}
+
+// chart_multi_node_t is chart_multi_node with an explicit theme.
+pub fn chart_multi_node_t(series []ChartSeries, width int, height int, theme Theme) Node {
+	if width <= 0 || height <= 0 || series.len == 0 {
+		mut empty := text_node('')
+		empty.id = 'chart'
+		return empty
+	}
+	cols := width * 2
+	drows := height * 4
+	mut minv := 0.0
+	mut maxv := 0.0
+	mut have_valid := false
+	for s in series {
+		for v in s.values {
+			if v != v {
+				continue
+			}
+			if !have_valid {
+				minv = v
+				maxv = v
+				have_valid = true
+			} else {
+				if v < minv {
+					minv = v
+				}
+				if v > maxv {
+					maxv = v
+				}
+			}
+		}
+	}
+	map_x := fn [cols] (i int, total int) int {
+		if total <= 1 {
+			return 0
+		}
+		return int(f64(i) * f64(cols - 1) / f64(total - 1) + 0.5)
+	}
+	map_y := fn [drows, minv, maxv] (v f64) int {
+		mut yb := drows / 2
+		if maxv > minv {
+			yb = int((v - minv) / (maxv - minv) * f64(drows - 1) + 0.5)
+		}
+		return (drows - 1) - yb
+	}
+	mut bits := []u32{}
+	mut owners := []int{}
+	for _ in 0 .. width * height {
+		bits << 0
+		owners << -1
+	}
+	// Braille series first; the first series to touch a cell owns it.
+	for si, s in series {
+		if s.dots {
+			continue
+		}
+		mut prevx := 0
+		mut prevy := 0
+		mut have_prev := false
+		for i, v in s.values {
+			if v != v {
+				have_prev = false
+				continue
+			}
+			x := map_x(i, s.values.len)
+			y := map_y(v)
+			if have_prev {
+				mut adx := x - prevx
+				if adx < 0 {
+					adx = -adx
+				}
+				mut ady := y - prevy
+				if ady < 0 {
+					ady = -ady
+				}
+				steps := if adx > ady { adx } else { ady }
+				if steps == 0 {
+					cell := (y / 4) * width + (x / 2)
+					bits[cell] |= braille_plot_bit(x % 2, y % 4)
+					if owners[cell] < 0 {
+						owners[cell] = si
+					}
+				} else {
+					for step in 0 .. steps + 1 {
+						px := int(f64(prevx) + f64(x - prevx) * f64(step) / f64(steps) + 0.5)
+						py := int(f64(prevy) + f64(y - prevy) * f64(step) / f64(steps) + 0.5)
+						if px >= 0 && px < cols && py >= 0 && py < drows {
+							cell := (py / 4) * width + (px / 2)
+							bits[cell] |= braille_plot_bit(px % 2, py % 4)
+							if owners[cell] < 0 {
+								owners[cell] = si
+							}
+						}
+					}
+				}
+			} else {
+				cell := (y / 4) * width + (x / 2)
+				bits[cell] |= braille_plot_bit(x % 2, y % 4)
+				if owners[cell] < 0 {
+					owners[cell] = si
+				}
+			}
+			prevx = x
+			prevy = y
+			have_prev = true
+		}
+	}
+	// Dots series on top, overwriting cell ownership.
+	for si, s in series {
+		if !s.dots {
+			continue
+		}
+		for i, v in s.values {
+			if v != v {
+				continue
+			}
+			x := map_x(i, s.values.len)
+			y := map_y(v)
+			owners[(y / 4) * width + (x / 2)] = si
+		}
+	}
+	mut nodes := []Node{}
+	// Legend row.
+	mut legend_spans := []Span{}
+	for si, s in series {
+		if si > 0 {
+			legend_spans << Span{
+				text:   '  '
+				fg:     theme.dim_fg
+				has_fg: true
+			}
+		}
+		glyph := if s.dots { '● ' } else { '· ' }
+		legend_spans << Span{
+			text:   glyph + s.label
+			fg:     series_color(s, si, theme)
+			has_fg: true
+			bold:   true
+		}
+	}
+	nodes << span_node(legend_spans)
+	// Plot rows as run-length spans by owning series.
+	for cy in 0 .. height {
+		mut spans := []Span{}
+		mut cur_owner := -2
+		mut cur_text := []rune{}
+		for cx in 0 .. width {
+			cell := cy * width + cx
+			owner := owners[cell]
+			mut ch := ` `
+			if owner >= 0 && series[owner].dots {
+				ch = `●`
+			} else if bits[cell] > 0 {
+				ch = rune(0x2800 + int(bits[cell]))
+			}
+			if owner != cur_owner {
+				if cur_text.len > 0 {
+					spans << Span{
+						text:   cur_text.string()
+						fg:     if cur_owner >= 0 {
+							series_color(series[cur_owner], cur_owner, theme)
+						} else {
+							theme.fg
+						}
+						has_fg: cur_owner >= 0
+						bold:   cur_owner >= 0
+					}
+				}
+				cur_owner = owner
+				cur_text = []rune{}
+			}
+			cur_text << ch
+		}
+		if cur_text.len > 0 {
+			spans << Span{
+				text:   cur_text.string()
+				fg:     if cur_owner >= 0 {
+					series_color(series[cur_owner], cur_owner, theme)
+				} else {
+					theme.fg
+				}
+				has_fg: cur_owner >= 0
+				bold:   cur_owner >= 0
+			}
+		}
+		nodes << span_node(spans)
+	}
+	mut n := container_node(Layout{ direction: .column }, nodes)
+	n.id = 'chart'
+	return n
+}
+
+// donut_node builds a braille ring gauge: the ring is drawn
+// clockwise from the top, filled (accent) up to `ratio` (clamped
+// 0..1) and dim for the remainder. Width×height are in cells.
+// Id 'donut'.
+pub fn donut_node(ratio f64, width int, height int) Node {
+	return donut_node_t(ratio, width, height, default_theme())
+}
+
+// donut_node_t is donut_node with an explicit theme.
+pub fn donut_node_t(ratio f64, width int, height int, theme Theme) Node {
+	if width <= 0 || height <= 0 {
+		mut empty := text_node('')
+		empty.id = 'donut'
+		return empty
+	}
+	mut r := ratio
+	if r != r || r < 0 {
+		r = 0
+	}
+	if r > 1 {
+		r = 1
+	}
+	cols := width * 2
+	drows := height * 4
+	cx := f64(cols - 1) / 2.0
+	cy := f64(drows - 1) / 2.0
+	rx := f64(cols) / 2.0 - 0.5
+	ry := f64(drows) / 2.0 - 0.5
+	two_pi := 6.283185307179586
+	mut nodes := []Node{}
+	for cell_y in 0 .. height {
+		mut spans := []Span{}
+		mut cur_filled := false
+		mut cur_started := false
+		mut cur_text := []rune{}
+		for cell_x in 0 .. width {
+			// Gather the cell's 2×4 dots into one braille rune plus
+			// a filled/empty classification by majority of ring dots.
+			mut bits := u32(0)
+			mut filled_dots := 0
+			mut ring_dots := 0
+			for dy in 0 .. 4 {
+				for dx in 0 .. 2 {
+					x := cell_x * 2 + dx
+					y := cell_y * 4 + dy
+					nx := (f64(x) - cx) / rx
+					ny := (f64(y) - cy) / ry
+					rad := math.sqrt(nx * nx + ny * ny)
+					if rad >= 0.62 && rad <= 1.0 {
+						ring_dots++
+						mut ang := math.atan2(nx, -ny)
+						if ang < 0 {
+							ang += two_pi
+						}
+						if ang <= r * two_pi {
+							filled_dots++
+						}
+						bits |= braille_plot_bit(dx, dy)
+					}
+				}
+			}
+			is_filled := ring_dots > 0 && filled_dots * 2 >= ring_dots
+			group_filled := is_filled
+			if !cur_started || group_filled != cur_filled {
+				if cur_text.len > 0 {
+					spans << Span{
+						text:   cur_text.string()
+						fg:     if cur_filled { theme.accent } else { theme.border }
+						has_fg: true
+						bold:   cur_filled
+					}
+				}
+				cur_started = true
+				cur_filled = group_filled
+				cur_text = []rune{}
+			}
+			if bits == 0 {
+				cur_text << ` `
+			} else {
+				cur_text << rune(0x2800 + int(bits))
+			}
+		}
+		if cur_text.len > 0 {
+			spans << Span{
+				text:   cur_text.string()
+				fg:     if cur_filled { theme.accent } else { theme.border }
+				has_fg: true
+				bold:   cur_filled
+			}
+		}
+		nodes << span_node(spans)
+	}
+	mut n := container_node(Layout{ direction: .column }, nodes)
+	n.id = 'donut'
 	return n
 }
