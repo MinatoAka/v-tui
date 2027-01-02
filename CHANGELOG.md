@@ -9,6 +9,26 @@ Low-level API may change at any time.
 
 _(nothing yet)_
 
+## [1.6.0] - 2027-01-02
+
+New APIs (Stable additions, backward compatible):
+
+- **Colorizer**: `colorize_node` wraps any node with fg/bg
+  colors; `colorize_auto` picks the foreground automatically
+  for contrast against the background (`contrast_fg`, WCAG
+  luminance ratio); `colorize_theme` applies a `Theme`'s
+  fg/bg. This replaces hand-rolled brightness math in apps
+  when accent colors are light.
+- **Styled wrapping**: `wrapped_spans_node` word-wraps mixed
+  styled spans to a width while preserving each span's
+  fg/bg/attrs/link across line breaks (plain `wrapped_text_node`
+  remains for single-style text).
+- **Frame snapshots**: `snapshot_text` / `snapshot_ansi` render
+  a painted `CellBuffer` to plain text / ANSI-colored text —
+  the machine-checkable photograph of a frame, so display
+  tests at several terminal sizes can be automated instead of
+  eyeballed via tmux captures.
+
 ## [1.5.1] - 2027-01-02
 
 - Focus ring fix: `paint_ring` now draws the border one cell

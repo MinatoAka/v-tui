@@ -18,6 +18,48 @@ pub fn text_label(text string, fg tui.Color) Node {
 	return n
 }
 
+fn srgb_to_linear(c int) f64 {
+	v := f64(c) / 255.0
+	if v <= 0.04045 {
+		return v / 12.92
+	}
+	return math.pow((v + 0.055) / 1.055, 2.4)
+}
+
+// contrast_fg picks black or white text for readability on `bg`,
+// whichever has the higher WCAG contrast ratio against it.
+pub fn contrast_fg(bg tui.Color) tui.Color {
+	lum := 0.2126 * srgb_to_linear(bg.r) + 0.7152 * srgb_to_linear(bg.g) + 0.0722 * srgb_to_linear(bg.b)
+	contrast_black := (lum + 0.05) / 0.05
+	contrast_white := 1.05 / (lum + 0.05)
+	if contrast_white >= contrast_black {
+		return tui.Color{ r: 255, g: 255, b: 255 }
+	}
+	return tui.Color{ r: 0, g: 0, b: 0 }
+}
+
+// colorize_node wraps any node (typically a text node) with the
+// given fg/bg colors without changing its content. Span payloads
+// keep their own per-span colors where set.
+pub fn colorize_node(node Node, fg tui.Color, bg tui.Color) Node {
+	mut n := node
+	n.fg = fg
+	n.bg = bg
+	n.paint_bg = true
+	return n
+}
+
+// colorize_auto is colorize_node with the foreground chosen
+// automatically for contrast against `bg` (see contrast_fg).
+pub fn colorize_auto(node Node, bg tui.Color) Node {
+	return colorize_node(node, contrast_fg(bg), bg)
+}
+
+// colorize_theme is colorize_node with the theme's fg/bg.
+pub fn colorize_theme(node Node, theme Theme) Node {
+	return colorize_node(node, theme.fg, theme.bg)
+}
+
 // progress_bar builds a text bar of width `width` inside brackets:
 // '#' filled according to ratio (clamped to 0..1, rounded to nearest cell).
 pub fn progress_bar(width int, ratio f64) Node {
@@ -1644,6 +1686,130 @@ pub fn wrapped_text_node(text string, width int) Node {
 	mut nodes := []Node{}
 	for line in lines {
 		nodes << text_node(line)
+	}
+	return container_node(Layout{ direction: .column }, nodes)
+}
+
+struct WrapToken {
+	text  string
+	style Span
+	brk   bool
+}
+
+fn same_span_style(a Span, b Span) bool {
+	return a.fg == b.fg && a.bg == b.bg && a.has_fg == b.has_fg && a.has_bg == b.has_bg
+		&& a.bold == b.bold && a.dim == b.dim && a.italic == b.italic
+		&& a.underline == b.underline && a.inverse == b.inverse && a.strike == b.strike
+		&& a.link == b.link
+}
+
+fn flush_wrap_line(mut lines [][]WrapToken, mut cur []WrapToken) {
+	lines << cur.clone()
+	cur = []
+}
+
+// wrapped_spans_node word-wraps styled spans to `width` columns,
+// preserving every span's style (fg/bg/attrs/link) across line
+// breaks: greedy wrap on spaces (runs collapse), explicit '\n'
+// forces a break, overlong words hard-break by grapheme columns.
+// Adjacent tokens with identical style merge into one span per
+// line. Width <= 0 falls back to span_node(spans).
+pub fn wrapped_spans_node(spans []Span, width int) Node {
+	if width <= 0 {
+		return span_node(spans)
+	}
+	mut tokens := []WrapToken{}
+	for sp in spans {
+		parts := sp.text.split('\n')
+		for pi, part in parts {
+			if pi > 0 {
+				tokens << WrapToken{
+					style: sp
+					brk:   true
+				}
+			}
+			for word in part.split(' ') {
+				if word.len == 0 {
+					continue
+				}
+				tokens << WrapToken{
+					text:  word
+					style: sp
+				}
+			}
+		}
+	}
+	mut lines := [][]WrapToken{}
+	mut cur := []WrapToken{}
+	mut cur_w := 0
+	for tok in tokens {
+		if tok.brk {
+			flush_wrap_line(mut lines, mut cur)
+			cur_w = 0
+			continue
+		}
+		word_w := str_width(tok.text)
+		if word_w > width {
+			if cur.len > 0 {
+				flush_wrap_line(mut lines, mut cur)
+				cur_w = 0
+			}
+			mut chunk := ''
+			mut cw := 0
+			for g in split_graphemes(tok.text) {
+				gw := grapheme_width(g)
+				if gw > 0 && cw + gw > width {
+					lines << [WrapToken{
+						text:  chunk
+						style: tok.style
+					}]
+					chunk = ''
+					cw = 0
+				}
+				chunk += g
+				cw += gw
+			}
+			if chunk.len > 0 {
+				cur << WrapToken{
+					text:  chunk
+					style: tok.style
+				}
+				cur_w = cw
+			}
+			continue
+		}
+		if cur.len == 0 {
+			cur << tok
+			cur_w = word_w
+		} else if cur_w + 1 + word_w <= width {
+			cur << WrapToken{
+				text:  ' '
+				style: cur[cur.len - 1].style
+			}
+			cur << tok
+			cur_w += 1 + word_w
+		} else {
+			flush_wrap_line(mut lines, mut cur)
+			cur << tok
+			cur_w = word_w
+		}
+	}
+	if cur.len > 0 || lines.len == 0 {
+		flush_wrap_line(mut lines, mut cur)
+	}
+	mut nodes := []Node{}
+	for line in lines {
+		mut mspans := []Span{}
+		for tok in line {
+			if mspans.len > 0 && same_span_style(mspans[mspans.len - 1], tok.style) {
+				mspans[mspans.len - 1].text += tok.text
+			} else {
+				mut s := tok.style
+				s.text = tok.text
+				mspans << s
+			}
+		}
+		nodes << span_node(mspans)
 	}
 	return container_node(Layout{ direction: .column }, nodes)
 }

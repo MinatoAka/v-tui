@@ -35,7 +35,7 @@ const blue = tui.Color{ r: 28, g: 60, b: 120 }
 const slate = tui.Color{ r: 50, g: 50, b: 64 }
 
 fn build_tree(st &DemoState) vtui.Node {
-	mut badge := vtui.spinner_node(st.spinner, 'v0.9')
+	mut badge := vtui.colorize_auto(vtui.spinner_node(st.spinner, 'v0.9'), indigo)
 	badge.layout.absolute = true
 	badge.layout.offset_x = 62
 	badge.layout.offset_y = 0

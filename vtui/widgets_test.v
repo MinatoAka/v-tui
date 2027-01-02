@@ -1357,6 +1357,97 @@ fn test_donut_fill_states() {
 	assert donut_node(0.5, 6, 3).children.len == 3
 }
 
+fn test_contrast_fg_picks_readable() {
+	white := tui.Color{ r: 255, g: 255, b: 255 }
+	black := tui.Color{ r: 0, g: 0, b: 0 }
+	assert contrast_fg(black) == white
+	assert contrast_fg(white) == black
+	// mid gray: black wins on WCAG contrast (5.3 vs 3.9)
+	assert contrast_fg(tui.Color{ r: 128, g: 128, b: 128 }) == black
+	// indigo (theme accent): white wins
+	assert contrast_fg(tui.Color{ r: 63, g: 81, b: 181 }) == white
+}
+
+fn test_colorize_node_variants() {
+	red := tui.Color{ r: 255, g: 0, b: 0 }
+	blue := tui.Color{ r: 0, g: 0, b: 255 }
+	orig := text_node('hi')
+	n := colorize_node(orig, red, blue)
+	assert n.text == 'hi' && n.fg == red && n.bg == blue && n.paint_bg
+	// the source value is untouched (nodes pass by copy)
+	assert orig.bg != blue
+	auto_dark := colorize_auto(text_node('x'), tui.Color{ r: 0, g: 0, b: 0 })
+	assert auto_dark.fg == tui.Color{ r: 255, g: 255, b: 255 }
+	auto_light := colorize_auto(text_node('x'), tui.Color{ r: 255, g: 255, b: 255 })
+	assert auto_light.fg == tui.Color{ r: 0, g: 0, b: 0 }
+	th := light_theme()
+	themed := colorize_theme(text_node('y'), th)
+	assert themed.fg == th.fg && themed.bg == th.bg && themed.paint_bg
+}
+
+fn test_wrapped_spans_preserves_styles() {
+	red := tui.Color{ r: 255, g: 0, b: 0 }
+	blue := tui.Color{ r: 0, g: 0, b: 255 }
+	n := wrapped_spans_node([
+		Span{
+			text:   'hello '
+			fg:     red
+			has_fg: true
+			bold:   true
+		},
+		Span{
+			text:   'world foo'
+			fg:     blue
+			has_fg: true
+		},
+	], 5)
+	assert n.children.len == 3
+	assert join_row_text(n.children[0]) == 'hello'
+	assert n.children[0].spans[0].fg == red && n.children[0].spans[0].bold
+	assert join_row_text(n.children[1]) == 'world'
+	assert n.children[1].spans[0].fg == blue && !n.children[1].spans[0].bold
+	assert join_row_text(n.children[2]) == 'foo'
+	// explicit newline forces a break, style carried over
+	nl := wrapped_spans_node([
+		Span{
+			text:   'a\nb'
+			fg:     red
+			has_fg: true
+		},
+	], 10)
+	assert nl.children.len == 2
+	assert join_row_text(nl.children[1]) == 'b'
+}
+
+fn test_wrapped_spans_hard_breaks_long_word() {
+	n := wrapped_spans_node([
+		Span{
+			text:   'abcdefgh'
+			fg:     tui.Color{ r: 0, g: 255, b: 0 }
+			has_fg: true
+		},
+	], 3)
+	assert n.children.len == 3
+	assert join_row_text(n.children[0]) == 'abc'
+	assert join_row_text(n.children[1]) == 'def'
+	assert join_row_text(n.children[2]) == 'gh'
+	assert n.children[2].spans[0].has_fg
+}
+
+fn test_snapshot_text_and_ansi() {
+	mut b := ll.new_cell_buffer(6, 2)
+	b.set_text(0, 0, 'hi', tui.Color{ r: 255, g: 0, b: 0 }, tui.Color{})
+	b.set_text(0, 1, 'yo', tui.Color{}, tui.Color{})
+	assert snapshot_text(&b) == 'hi\nyo'
+	ansi := snapshot_ansi(&b)
+	assert ansi.contains('hi')
+	assert ansi.contains('38;2;255;0;0')
+	assert ansi.contains('\x1b[0m')
+	mut wide := ll.new_cell_buffer(4, 1)
+	wide.set_text(0, 0, 'あ', tui.Color{}, tui.Color{})
+	assert snapshot_text(&wide) == 'あ'
+}
+
 fn test_radio_group_selection() {
 	mut s := new_radio_group(['a', 'b', 'c'], 5)
 	assert s.selected == 2

@@ -198,6 +198,19 @@ grapheme_width returns the column width of one grapheme cluster:
 2 for wide clusters (CJK, most emoji, regional-indicator pairs);
 1 for a lone combining cluster; 0 for ''.
 
+#### `pub fn snapshot_text(b &CellBuffer) string`
+
+snapshot_text renders a painted buffer as plain text rows
+joined by '\n' (trailing spaces trimmed per row) — the
+machine-checkable "photograph" of a frame for automated
+display tests, like tmux capture-pane without the tmux.
+
+#### `pub fn snapshot_ansi(b &CellBuffer) string`
+
+snapshot_ansi renders a painted buffer as ANSI-colored text
+rows: same layout as snapshot_text, with SGR truecolor/attribute
+codes per style run and OSC 8 sequences around linked cells.
+
 ### vtui/content.v
 
 #### `pub fn code_block_node(code string, line_numbers bool) Node`
@@ -602,6 +615,26 @@ box is a container widget with a painted background (paint_bg on).
 
 text_label is a text widget with a specific fg color.
 
+#### `pub fn contrast_fg(bg tui.Color) tui.Color`
+
+contrast_fg picks black or white text for readability on `bg`,
+whichever has the higher WCAG contrast ratio against it.
+
+#### `pub fn colorize_node(node Node, fg tui.Color, bg tui.Color) Node`
+
+colorize_node wraps any node (typically a text node) with the
+given fg/bg colors without changing its content. Span payloads
+keep their own per-span colors where set.
+
+#### `pub fn colorize_auto(node Node, bg tui.Color) Node`
+
+colorize_auto is colorize_node with the foreground chosen
+automatically for contrast against `bg` (see contrast_fg).
+
+#### `pub fn colorize_theme(node Node, theme Theme) Node`
+
+colorize_theme is colorize_node with the theme's fg/bg.
+
 #### `pub fn progress_bar(width int, ratio f64) Node`
 
 progress_bar builds a text bar of width `width` inside brackets:
@@ -974,6 +1007,15 @@ wrapped_text_node builds a column of text lines wrapped to `width`
 columns: greedy word wrap on spaces (runs of spaces collapse), with
 overlong words hard-broken by columns. Width <= 0 falls back to
 text_node.
+
+#### `pub fn wrapped_spans_node(spans []Span, width int) Node`
+
+wrapped_spans_node word-wraps styled spans to `width` columns,
+preserving every span's style (fg/bg/attrs/link) across line
+breaks: greedy wrap on spaces (runs collapse), explicit '\n'
+forces a break, overlong words hard-break by grapheme columns.
+Adjacent tokens with identical style merge into one span per
+line. Width <= 0 falls back to span_node(spans).
 
 #### `pub fn span_node(spans []Span) Node`
 

@@ -215,6 +215,13 @@ fn stable_titles() map[string]bool {
 		'pub fn chart_multi_node_t(series []ChartSeries, width int, height int, theme Theme) Node':                                               true
 		'pub fn donut_node(ratio f64, width int, height int) Node':                                                                               true
 		'pub fn donut_node_t(ratio f64, width int, height int, theme Theme) Node':                                                                true
+		'pub fn snapshot_text(b &CellBuffer) string':                                                                                             true
+		'pub fn snapshot_ansi(b &CellBuffer) string':                                                                                             true
+		'pub fn contrast_fg(bg tui.Color) tui.Color':                                                                                             true
+		'pub fn colorize_node(node Node, fg tui.Color, bg tui.Color) Node':                                                                       true
+		'pub fn colorize_auto(node Node, bg tui.Color) Node':                                                                                     true
+		'pub fn colorize_theme(node Node, theme Theme) Node':                                                                                     true
+		'pub fn wrapped_spans_node(spans []Span, width int) Node':                                                                                true
 		'pub struct CommandPaletteState':                                                                                                         true
 		'pub fn new_command_palette(commands []string) CommandPaletteState':                                                                      true
 		'pub fn (mut s CommandPaletteState) open()':                                                                                              true
