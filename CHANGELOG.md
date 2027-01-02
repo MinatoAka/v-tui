@@ -9,6 +9,13 @@ Low-level API may change at any time.
 
 _(nothing yet)_
 
+## [1.5.1] - 2027-01-02
+
+- Focus ring fix: `paint_ring` now draws the border one cell
+  **outside** the node's rect instead of on its boundary, so
+  one-row focusable nodes (e.g. tab strips) keep their labels
+  visible instead of having them overwritten by the border.
+
 ## [1.5.0] - 2027-01-02
 
 New widgets (Stable API additions, backward compatible):

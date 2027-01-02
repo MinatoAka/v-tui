@@ -1776,7 +1776,9 @@ fn paint_clip(mut b CellBuffer, node &Node, inherited tui.Color, clip_x0 int, cl
 }
 
 // paint_ring draws the focus border around node's rect into b (full
-// buffer clip), using the node's fg and the given effective bg.
+// buffer clip), using the node's fg and the given effective bg. The
+// border expands one cell outside the rect so the node's own
+// content (notably one-row nodes such as tab strips) stays visible.
 pub fn paint_ring(mut b CellBuffer, node &Node, effective tui.Color) {
 	draw_ring_clip(mut b, node, effective, 0, 0, b.width, b.height)
 }
@@ -1785,48 +1787,52 @@ fn draw_ring_clip(mut b CellBuffer, node &Node, effective tui.Color, cx0 int, cy
 	if node.w <= 0 || node.h <= 0 {
 		return
 	}
-	rx0 := if node.x > cx0 { node.x } else { cx0 }
-	ry0 := if node.y > cy0 { node.y } else { cy0 }
-	rx1 := if node.x + node.w < cx1 { node.x + node.w } else { cx1 }
-	ry1 := if node.y + node.h < cy1 { node.y + node.h } else { cy1 }
-	if node.y >= cy0 && node.y < cy1 {
+	ex0 := node.x - 1
+	ey0 := node.y - 1
+	ex1 := node.x + node.w
+	ey1 := node.y + node.h
+	rx0 := if ex0 > cx0 { ex0 } else { cx0 }
+	ry0 := if ey0 > cy0 { ey0 } else { cy0 }
+	rx1 := if ex1 + 1 < cx1 { ex1 + 1 } else { cx1 }
+	ry1 := if ey1 + 1 < cy1 { ey1 + 1 } else { cy1 }
+	if ey0 >= cy0 && ey0 < cy1 {
 		for xx in rx0 .. rx1 {
-			b.set_cell(xx, node.y, Cell{
+			b.set_cell(xx, ey0, Cell{
 				ch: '-'
 				fg: node.fg
 				bg: effective
 			})
 		}
 	}
-	if node.y + node.h - 1 >= cy0 && node.y + node.h - 1 < cy1 {
+	if ey1 >= cy0 && ey1 < cy1 {
 		for xx in rx0 .. rx1 {
-			b.set_cell(xx, node.y + node.h - 1, Cell{
+			b.set_cell(xx, ey1, Cell{
 				ch: '-'
 				fg: node.fg
 				bg: effective
 			})
 		}
 	}
-	if node.x >= cx0 && node.x < cx1 {
+	if ex0 >= cx0 && ex0 < cx1 {
 		for yy in ry0 .. ry1 {
-			b.set_cell(node.x, yy, Cell{
+			b.set_cell(ex0, yy, Cell{
 				ch: '|'
 				fg: node.fg
 				bg: effective
 			})
 		}
 	}
-	if node.x + node.w - 1 >= cx0 && node.x + node.w - 1 < cx1 {
+	if ex1 >= cx0 && ex1 < cx1 {
 		for yy in ry0 .. ry1 {
-			b.set_cell(node.x + node.w - 1, yy, Cell{
+			b.set_cell(ex1, yy, Cell{
 				ch: '|'
 				fg: node.fg
 				bg: effective
 			})
 		}
 	}
-	for cx in [node.x, node.x + node.w - 1] {
-		for cy in [node.y, node.y + node.h - 1] {
+	for cx in [ex0, ex1] {
+		for cy in [ey0, ey1] {
 			if cx >= cx0 && cx < cx1 && cy >= cy0 && cy < cy1 {
 				b.set_cell(cx, cy, Cell{
 					ch: '+'

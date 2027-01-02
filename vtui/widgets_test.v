@@ -213,21 +213,28 @@ fn test_wrapped_text_wide_runes_by_columns() {
 }
 
 fn test_paint_focus_ring_border() {
-	mut root := box(Layout{ direction: .column }, tui.Color{ r: 63, g: 81, b: 181 }, [
+	// Ring expands one cell outside the child rect (child at
+	// (1,1) size 10x1 inside the padded root), so the child's own
+	// content row stays visible between the border rows.
+	mut child := box(Layout{ direction: .column }, tui.Color{ r: 63, g: 81, b: 181 }, [
 		text_node('hi'),
 	])
-	root.ring = true
-	layout_root(mut root, 10, 5)
-	mut b := ll.new_cell_buffer(10, 5)
+	child.ring = true
+	child.layout.width = 10
+	mut root := container_node(Layout{ direction: .column, padding: 1 }, [child])
+	layout_root(mut root, 12, 6)
+	mut b := ll.new_cell_buffer(12, 6)
 	paint_node(mut b, root, tui.Color{})
 	assert b.get_cell(0, 0).ch == '+'
-	assert b.get_cell(9, 0).ch == '+'
-	assert b.get_cell(0, 4).ch == '+'
-	assert b.get_cell(9, 4).ch == '+'
+	assert b.get_cell(11, 0).ch == '+'
+	assert b.get_cell(0, 2).ch == '+'
+	assert b.get_cell(11, 2).ch == '+'
 	assert b.get_cell(5, 0).ch == '-'
-	assert b.get_cell(5, 4).ch == '-'
-	assert b.get_cell(0, 2).ch == '|'
-	assert b.get_cell(9, 2).ch == '|'
+	assert b.get_cell(5, 2).ch == '-'
+	assert b.get_cell(0, 1).ch == '|'
+	assert b.get_cell(11, 1).ch == '|'
+	// content row preserved under the expanded ring
+	assert b.get_cell(1, 1).ch == 'h'
 }
 
 fn test_paint_no_ring_by_default() {
@@ -885,19 +892,27 @@ fn test_tabs_node_t_uses_theme_colors() {
 }
 
 fn test_paint_ring_direct() {
-	mut root := box(Layout{ direction: .column }, tui.Color{ r: 63, g: 81, b: 181 }, [
-		text_node('hi'),
-	])
-	layout_root(mut root, 8, 3)
-	mut b := ll.new_cell_buffer(8, 3)
-	paint_ring(mut b, root, tui.Color{ r: 63, g: 81, b: 181 })
-	assert b.get_cell(0, 0).ch == '+'
-	assert b.get_cell(7, 0).ch == '+'
-	assert b.get_cell(0, 2).ch == '+'
+	// One-row node (like a tab strip): the ring expands outside
+	// the rect, so the content row itself must survive untouched.
+	mut n := text_node('hi')
+	n.x = 2
+	n.y = 1
+	n.w = 6
+	n.h = 1
+	mut b := ll.new_cell_buffer(12, 5)
+	b.set_cell(3, 1, Cell{ ch: 'X' })
+	paint_ring(mut b, n, tui.Color{ r: 63, g: 81, b: 181 })
+	// expanded corners/edges
+	assert b.get_cell(1, 0).ch == '+'
+	assert b.get_cell(8, 0).ch == '+'
+	assert b.get_cell(1, 2).ch == '+'
+	assert b.get_cell(8, 2).ch == '+'
 	assert b.get_cell(4, 0).ch == '-'
-	assert b.get_cell(0, 1).ch == '|'
-	// interior untouched by the ring (no fill in this call)
-	assert b.get_cell(1, 1).ch == ' '
+	assert b.get_cell(4, 2).ch == '-'
+	assert b.get_cell(1, 1).ch == '|'
+	assert b.get_cell(8, 1).ch == '|'
+	// content row preserved
+	assert b.get_cell(3, 1).ch == 'X'
 }
 
 fn test_selection_drag_and_text_extraction() {
