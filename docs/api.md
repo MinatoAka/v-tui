@@ -1614,7 +1614,9 @@ backgrounds inherit the nearest effective bg above them (from paint_bg).
 #### `pub fn paint_ring(mut b CellBuffer, node &Node, effective tui.Color)`
 
 paint_ring draws the focus border around node's rect into b (full
-buffer clip), using the node's fg and the given effective bg.
+buffer clip), using the node's fg and the given effective bg. The
+border expands one cell outside the rect so the node's own
+content (notably one-row nodes such as tab strips) stays visible.
 
 ### vtui/lowlevel/cellbuffer.v
 
