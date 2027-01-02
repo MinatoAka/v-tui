@@ -129,6 +129,19 @@ This installs the `v_tui` module; the library itself is its `vtui`
 submodule, imported as `import v_tui.vtui` (verified end-to-end from
 an external project).
 
+## Real-world example
+
+- **[VOCaS](https://github.com/MinatoAka/VOCaS)** — *Vlang Open
+  Crypto and Stock*: a full crypto/stock terminal (Indodax + Yahoo
+  Finance data, SMA/EMA/cross, weekly S&R, monthly seasonality)
+  rewritten from the Go project
+  [NewChronos](https://github.com/MinatoAka/NewChronos) in V on top
+  of v-tui. It is the framework's living integration test: App
+  facade with focus ring and text selection, themed multi-series
+  chart + sparkline, tabs, command palette, toast, and async
+  refresh via `Task` — with its numbers verified live against the
+  Go oracle.
+
 ## Documentation
 
 - [docs/api.md](docs/api.md) — API reference, **generated** from the
